@@ -18,11 +18,11 @@ def _python(version, alias, hash, patches = None, ignored_cves = None, default =
             strip_prefix = "Python-{v}".format(v = version),
         ),
         build_deps = ["//pkgs/g/gcc", "//pkgs/m/make", "//pkgs/p/pkg-config"],
-        runtime_deps = ["//pkgs/g/glibc", "//pkgs/o/openssl:3", "//pkgs/z/zlib"],
+        runtime_deps = ["//pkgs/g/glibc", "//pkgs/n/ncurses", "//pkgs/o/openssl:3", "//pkgs/z/zlib"],
         outputs = ["out", "dev", "doc", "debug"],
         env = {"PYTHONHASHSEED": "0"},
         configure_flags = ["--prefix=/usr", "--libdir=/usr/lib", "--with-ensurepip=no", "--disable-test-modules"],
-        test_cmd = "python3 --version && python3 -c 'import http.client, imaplib, poplib, socket, ssl, tarfile, zlib'",
+        test_cmd = "python3 --version && python3 -c 'import curses, _curses_panel, http.client, imaplib, poplib, socket, ssl, tarfile, zlib'",
     )
 
 _python(
