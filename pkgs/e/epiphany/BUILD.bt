@@ -55,6 +55,12 @@ def _epiphany_test_cmd(ctx):
 c_package(
     name = "epiphany",
     version = "51.3",
+    ignored_cves = {
+        "CVE-2026-18487": "Already fixed upstream in 51.3 (commit 0dde1d36 verified in lib/ephy-uri-helpers.c).",
+        "CVE-2026-115683": "Already fixed upstream in 51.2/51.3 (#2978 verified listed in epiphany-51.3/NEWS).",
+        "CVE-2026-118598": "Already fixed upstream in 51.2/51.3 (#2976 verified listed in epiphany-51.3/NEWS).",
+        "CVE-2026-118599": "Already fixed upstream in 51.2/51.3 (#2988 verified listed in epiphany-51.3/NEWS).",
+    },
     default = True,
     description = "GNOME Web (Epiphany) web browser based on WebKitGTK and GTK 4",
     license = "GPL-3.0-or-later",

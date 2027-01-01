@@ -13,6 +13,14 @@ autotools_package(
         hash = "sha256:98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
         strip_prefix = "libxml2-2.15.4",
     ),
+    patches = [
+        patch("cve-2026-137069.patch", fixes = ["CVE-2026-137069"]),
+        "xmlreader-preserve-doc.patch",
+        patch("cve-2026-137067-137068-137072.patch", fixes = ["CVE-2026-137067", "CVE-2026-137068", "CVE-2026-137072"]),
+    ],
+    ignored_cves = {
+        "CVE-2016-9597": "Red Hat JBoss Core Services packaging regression CVE for CVE-2016-3705 (RHSA-2016:2957 omitted the fix); fixed in upstream libxml2 2.9.4 and not applicable to 2.15.4.",
+    },
     build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",
         "//pkgs/m/make",

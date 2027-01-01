@@ -4,6 +4,9 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "libdvdnav",
     version = "6.1.1",
+    patches = [
+        patch("cve-2026-112057.patch", fixes = ["CVE-2026-112057"]),
+    ],
     default = True,
     license = "GPL-2.0-or-later",
     homepage = "https://www.videolan.org/developers/libdvdnav.html",

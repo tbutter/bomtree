@@ -104,6 +104,10 @@ def _keepassxc_test_cmd(ctx):
 c_package(
     name = "keepassxc",
     version = "2.8.0",
+    ignored_cves = {
+        "CVE-2024-33900": "Disputed / won't fix upstream (keepassxreboot/keepassxc#10784): reading unlocked process memory requires local code execution/privileges and is outside the threat model.",
+        "CVE-2024-33901": "Disputed / won't fix upstream (keepassxreboot/keepassxc#10784): reading unlocked process memory requires local code execution/privileges and is outside the threat model.",
+    },
     default = True,
     description = "Cross-platform community-driven port of KeePass Password Safe",
     license = "GPL-2.0-only OR GPL-3.0-only",

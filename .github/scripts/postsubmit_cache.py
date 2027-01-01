@@ -571,6 +571,161 @@ def populate_mirror(repo: str, mirror_dir: Path, commits: list[tuple[str, str]])
     return resolved_map
 
 
+def normalize_overrides(raw: list | None) -> list[dict[str, str]]:
+    """Validate and canonicalize override specs of the form {'target': ..., 'replacement': ...}."""
+    if not raw:
+        return []
+    out: list[dict[str, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise ValueError(f"invalid override entry (expected object): {entry!r}")
+        target = str(entry.get("target") or "").strip()
+        replacement = str(entry.get("replacement") or "").strip()
+        if not target or not replacement:
+            raise ValueError(f"override entry requires non-empty target and replacement: {entry!r}")
+        out.append({"target": target, "replacement": replacement})
+    return out
+
+
+def overrides_key(raw: list | None) -> tuple[tuple[str, str], ...]:
+    """Return a hashable canonical key for a list of override dicts."""
+    return tuple((o["target"], o["replacement"]) for o in normalize_overrides(raw))
+
+
+def render_workspace_bt(
+    repo_url: str,
+    rev: str,
+    overrides: list[dict[str, str]] | None = None,
+) -> str:
+    """Render a Bomtree workspace Starlark file with optional overrides."""
+    lines = [
+        "repos = {",
+        '    "bomtree": repo(',
+        f"        url = {json.dumps(repo_url)},",
+        f"        rev = {json.dumps(rev)},",
+        "    ),",
+        "}",
+    ]
+    norm = normalize_overrides(overrides)
+    if norm:
+        lines.append("")
+        lines.append("overrides = [")
+        for o in norm:
+            lines.append(
+                f"    override(target = {json.dumps(o['target'])}, replacement = {json.dumps(o['replacement'])}),"
+            )
+        lines.append("]")
+    return "\n".join(lines) + "\n"
+
+
+def load_cache_profiles(
+    repo: str,
+    sha: str,
+    profiles_path: str | None,
+) -> list[dict]:
+    """Load declarative cache override profiles from git commit sha (relative path) or disk (absolute path)."""
+    raw_path = (profiles_path or "").strip()
+    if not raw_path:
+        return []
+    p = Path(raw_path)
+    content: str | None = None
+    if p.is_absolute():
+        if not p.is_file():
+            return []
+        content = p.read_text(encoding="utf-8")
+    else:
+        rel = p.as_posix().lstrip("./")
+        res = run(["git", "-C", repo, "show", f"{sha}:{rel}"], check=False)
+        if res.returncode != 0:
+            return []
+        content = res.stdout
+
+    data = json.loads(content)
+    if not isinstance(data, dict):
+        raise ValueError(f"cache profiles file {raw_path!r} must be a JSON object")
+    raw_profiles = data.get("profiles")
+    if raw_profiles is None:
+        return []
+    if not isinstance(raw_profiles, list):
+        raise ValueError(f"cache profiles file {raw_path!r} 'profiles' must be a list")
+
+    profiles: list[dict] = []
+    seen_names: set[str] = set()
+    for idx, entry in enumerate(raw_profiles):
+        if not isinstance(entry, dict):
+            raise ValueError(f"cache profile #{idx} must be an object")
+        name = str(entry.get("name") or "").strip()
+        if not name:
+            raise ValueError(f"cache profile #{idx} requires a non-empty 'name'")
+        if name in seen_names:
+            raise ValueError(f"duplicate cache profile name: {name!r}")
+        seen_names.add(name)
+        overrides = normalize_overrides(entry.get("overrides"))
+        if not overrides:
+            raise ValueError(f"cache profile {name!r} requires non-empty 'overrides'")
+        raw_roots = entry.get("roots")
+        if not isinstance(raw_roots, list):
+            raise ValueError(f"cache profile {name!r} requires a 'roots' list")
+        roots = [str(r).strip() for r in raw_roots if str(r).strip()]
+        if not roots:
+            raise ValueError(f"cache profile {name!r} requires at least one root")
+        profiles.append({"name": name, "overrides": overrides, "roots": roots})
+    return profiles
+
+
+def merge_profile_nodes(
+    base_nodes: dict[str, dict],
+    profile_name: str,
+    overrides: list[dict[str, str]],
+    profile_nodes: dict[str, dict],
+) -> dict[str, dict]:
+    """Merge an override profile's evaluated nodes into base_nodes without node_id collisions.
+
+    Unchanged dependencies whose input_hash already exists in base_nodes are reused directly.
+    Overridden/distinct nodes are keyed under ``profile:<name>::<orig_node_id>`` with their
+    build_deps and runtime_deps rewritten through the mapping.
+    """
+    if not profile_nodes:
+        return dict(base_nodes)
+
+    norm_overrides = normalize_overrides(overrides)
+    existing_by_hash: dict[str, str] = {}
+    # Prefer non-profile nodes when mapping input_hash -> existing node_id.
+    for nid, n in base_nodes.items():
+        if n.get("overrides"):
+            continue
+        ih = normalize_input_hash(n.get("input_hash", ""))
+        if ih and ih not in existing_by_hash:
+            existing_by_hash[ih] = nid
+    for nid, n in base_nodes.items():
+        ih = normalize_input_hash(n.get("input_hash", ""))
+        if ih and ih not in existing_by_hash:
+            existing_by_hash[ih] = nid
+
+    id_map: dict[str, str] = {}
+    for nid, n in profile_nodes.items():
+        ih = normalize_input_hash(n.get("input_hash", ""))
+        if ih and ih in existing_by_hash:
+            id_map[nid] = existing_by_hash[ih]
+        else:
+            id_map[nid] = f"profile:{profile_name}::{nid}"
+
+    merged = dict(base_nodes)
+    for nid, n in profile_nodes.items():
+        new_nid = id_map[nid]
+        if new_nid in merged:
+            continue
+        node_copy = dict(n)
+        if "build_deps" in node_copy and node_copy["build_deps"] is not None:
+            node_copy["build_deps"] = [id_map.get(d, d) for d in node_copy["build_deps"]]
+        if "runtime_deps" in node_copy and node_copy["runtime_deps"] is not None:
+            node_copy["runtime_deps"] = [id_map.get(d, d) for d in node_copy["runtime_deps"]]
+        node_copy["overrides"] = [dict(o) for o in norm_overrides]
+        node_copy["profile"] = profile_name
+        merged[new_nid] = node_copy
+    return merged
+
+
 def eval_graph(
     bomtree_bin: str,
     store_dir: str,
@@ -580,17 +735,11 @@ def eval_graph(
     ws_path: Path,
     refs: list[str],
     label: str,
+    overrides: list[dict[str, str]] | None = None,
 ) -> tuple[list[str], dict[str, dict]]:
     if not refs:
         return [], {}
-    ws_content = (
-        f"repos = {{\n"
-        f'    "bomtree": repo(\n'
-        f"        url = {json.dumps(mirror_url)},\n"
-        f"        rev = {json.dumps(sha)},\n"
-        f"    ),\n"
-        f"}}\n"
-    )
+    ws_content = render_workspace_bt(mirror_url, sha, overrides)
     ws_path.write_text(ws_content, encoding="utf-8")
 
     cmd = [bomtree_bin, "eval", "--store", store_dir, "--target", arch, "-f", str(ws_path), *refs]
@@ -609,6 +758,48 @@ def eval_graph(
 
     graph = json.loads(res.stdout)
     return graph.get("roots") or [], graph.get("nodes") or {}
+
+
+def eval_graph_with_profiles(
+    bomtree_bin: str,
+    store_dir: str,
+    arch: str,
+    repo: str,
+    orig_sha: str,
+    mirror_url: str,
+    resolved_sha: str,
+    ws_dir: Path,
+    refs: list[str],
+    label: str,
+    profiles_path: str | None = None,
+) -> tuple[list[str], dict[str, dict]]:
+    """Evaluate default refs plus any override profiles defined at orig_sha."""
+    roots, nodes = eval_graph(
+        bomtree_bin,
+        store_dir,
+        arch,
+        mirror_url,
+        resolved_sha,
+        ws_dir / f"{label}.bt",
+        refs,
+        label,
+    )
+    profiles = load_cache_profiles(repo, orig_sha, profiles_path)
+    for idx, prof in enumerate(profiles):
+        prof_name = prof["name"]
+        _, prof_nodes = eval_graph(
+            bomtree_bin,
+            store_dir,
+            arch,
+            mirror_url,
+            resolved_sha,
+            ws_dir / f"{label}-profile-{idx}.bt",
+            prof["roots"],
+            f"{label}:profile:{prof_name}",
+            overrides=prof["overrides"],
+        )
+        nodes = merge_profile_nodes(nodes, prof_name, prof["overrides"], prof_nodes)
+    return roots, nodes
 
 
 def topo_sort_allowed(head_nodes: dict[str, dict], allowed_items: list[dict]) -> list[dict]:
@@ -809,63 +1000,80 @@ def cmd_plan(args: argparse.Namespace) -> int:
             resolved = populate_mirror(repo, mirror_dir, commits)
             mirror_url = "file://" + mirror_dir.as_posix()
 
+            profiles_path = getattr(args, "profiles", "")
             if mode == "diff":
                 base_refs = discover_refs(repo, base_sha)
                 head_refs = discover_refs(repo, head_sha)
-                _, base_nodes = eval_graph(
+                _, base_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    base_sha,
                     mirror_url,
                     resolved[base_sha],
-                    tmp_path / "base.bt",
+                    tmp_path,
                     base_refs,
                     "base",
+                    profiles_path=profiles_path,
                 )
-                _, head_nodes = eval_graph(
+                _, head_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    head_sha,
                     mirror_url,
                     resolved[head_sha],
-                    tmp_path / "head.bt",
+                    tmp_path,
                     head_refs,
                     "head",
+                    profiles_path=profiles_path,
                 )
                 base_bins = [n for n in base_nodes.values() if n.get("kind") in BUILDABLE_KINDS]
                 base_hashes = {n["input_hash"] for n in base_bins}
-                base_by_ident = {node_ident(n): n["input_hash"] for n in base_bins}
+                base_by_ident = {
+                    (node_ident(n), overrides_key(n.get("overrides"))): n["input_hash"]
+                    for n in base_bins
+                }
                 for nid, n in head_nodes.items():
                     if n.get("kind") not in BUILDABLE_KINDS:
                         continue
                     if n["input_hash"] in base_hashes:
                         continue
-                    candidate_entries.append((nid, n, base_by_ident.get(node_ident(n), "")))
+                    key = (node_ident(n), overrides_key(n.get("overrides")))
+                    candidate_entries.append((nid, n, base_by_ident.get(key, "")))
             elif mode == "backfill":
                 head_refs = discover_refs(repo, head_sha)
-                _, head_nodes = eval_graph(
+                _, head_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    head_sha,
                     mirror_url,
                     resolved[head_sha],
-                    tmp_path / "head.bt",
+                    tmp_path,
                     head_refs,
                     "head",
+                    profiles_path=profiles_path,
                 )
                 if min_sha == head_sha:
                     min_nodes = head_nodes
                 else:
                     min_refs = discover_refs(repo, min_sha)
-                    _, min_nodes = eval_graph(
+                    _, min_nodes = eval_graph_with_profiles(
                         bomtree_bin,
                         store_dir,
                         args.arch,
+                        repo,
+                        min_sha,
                         mirror_url,
                         resolved[min_sha],
-                        tmp_path / "min.bt",
+                        tmp_path,
                         min_refs,
                         "min",
+                        profiles_path=profiles_path,
                     )
                 min_hashes = {
                     n["input_hash"] for n in min_nodes.values() if n.get("kind") in BUILDABLE_KINDS
@@ -873,15 +1081,18 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 max_hashes: set[str] = set()
                 if max_sha:
                     max_refs = discover_refs(repo, max_sha)
-                    _, max_nodes = eval_graph(
+                    _, max_nodes = eval_graph_with_profiles(
                         bomtree_bin,
                         store_dir,
                         args.arch,
+                        repo,
+                        max_sha,
                         mirror_url,
                         resolved[max_sha],
-                        tmp_path / "max.bt",
+                        tmp_path,
                         max_refs,
                         "max",
+                        profiles_path=profiles_path,
                     )
                     max_hashes = {
                         n["input_hash"] for n in max_nodes.values() if n.get("kind") in BUILDABLE_KINDS
@@ -894,15 +1105,18 @@ def cmd_plan(args: argparse.Namespace) -> int:
                         candidate_entries.append((nid, n, ""))
             elif mode == "all":
                 head_refs = discover_refs(repo, head_sha)
-                _, head_nodes = eval_graph(
+                _, head_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    head_sha,
                     mirror_url,
                     resolved[head_sha],
-                    tmp_path / "head.bt",
+                    tmp_path,
                     head_refs,
                     "head",
+                    profiles_path=profiles_path,
                 )
                 candidate_entries = [
                     (nid, n, "") for nid, n in head_nodes.items() if n.get("kind") in BUILDABLE_KINDS
@@ -961,6 +1175,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
             "old_input_hash": old_hash,
             "new_input_hash": new_hash,
         }
+        if n.get("overrides"):
+            item["overrides"] = [dict(o) for o in n["overrides"]]
+        if n.get("profile"):
+            item["profile"] = n["profile"]
         if is_license_allowed(lic, allowset):
             allowed_candidates.append(item)
         else:
@@ -1190,15 +1408,8 @@ def cmd_build_and_push(args: argparse.Namespace) -> int:
 
     with tempfile.TemporaryDirectory(prefix="bomtree-postsubmit-build-") as tmp:
         ws_path = Path(tmp) / "postsubmit.bt"
-        ws_path.write_text(
-            f"repos = {{\n"
-            f'    "bomtree": repo(\n'
-            f"        url = {json.dumps('file://' + repo)},\n"
-            f"        rev = {json.dumps(head_sha)},\n"
-            f"    ),\n"
-            f"}}\n",
-            encoding="utf-8",
-        )
+        ws_url = "file://" + repo
+        current_overrides_key: tuple[tuple[str, str], ...] | None = None
 
         total_targets = len(allowed_targets)
         for idx, target in enumerate(allowed_targets):
@@ -1215,6 +1426,15 @@ def cmd_build_and_push(args: argparse.Namespace) -> int:
             target_lic = (target.get("license") or "").strip()
             target_est = target.get("est_seconds")
             target_est_src = (target.get("est_source") or "").strip()
+            target_profile = (target.get("profile") or "").strip()
+            target_overrides = normalize_overrides(target.get("overrides"))
+            target_ov_key = overrides_key(target_overrides)
+            if current_overrides_key != target_ov_key:
+                ws_path.write_text(
+                    render_workspace_bt(ws_url, head_sha, target_overrides),
+                    encoding="utf-8",
+                )
+                current_overrides_key = target_ov_key
             has_est = isinstance(target_est, (int, float)) and target_est > 0
             if not is_license_allowed(target_lic, allowlist):
                 sys.stderr.write(
@@ -1241,8 +1461,9 @@ def cmd_build_and_push(args: argparse.Namespace) -> int:
                     est_suffix = f" [est {est_label} default]"
                 else:
                     est_suffix = f" [est {est_label}]"
+            profile_suffix = f" [profile: {target_profile}]" if target_profile else ""
             print(
-                f"=== Building [{idx + 1}/{total_targets}] {target_ref} ({target_lic}){est_suffix} ===",
+                f"=== Building [{idx + 1}/{total_targets}] {target_ref} ({target_lic}){profile_suffix}{est_suffix} ===",
                 flush=True,
             )
             build_cmd = [
@@ -1708,12 +1929,22 @@ def compute_wave(
             "old_input_hash": "",
             "new_input_hash": in_hash,
         }
+        if n.get("overrides"):
+            candidate_item["overrides"] = [dict(o) for o in n["overrides"]]
+        if n.get("profile"):
+            candidate_item["profile"] = n["profile"]
         prev = item_by_hash.get(in_hash)
         if prev is None or (
+            bool(candidate_item.get("overrides")),
             candidate_item["package"],
             candidate_item["version"],
             candidate_item["ref"],
-        ) < (prev["package"], prev["version"], prev["ref"]):
+        ) < (
+            bool(prev.get("overrides")),
+            prev["package"],
+            prev["version"],
+            prev["ref"],
+        ):
             item_by_hash[in_hash] = candidate_item
 
     for nid, n in head_nodes.items():
@@ -2156,44 +2387,64 @@ def cmd_plan_wave(args: argparse.Namespace) -> int:
         resolved = populate_mirror(repo, mirror_dir, commits)
         mirror_url = "file://" + mirror_dir.as_posix()
 
+        profiles_path = getattr(args, "profiles", "")
         if use_pinned_targets:
             if mode == "explicit" and packages_raw:
                 eval_refs = parse_package_list(packages_raw)
+                _, head_nodes = eval_graph(
+                    bomtree_bin,
+                    store_dir,
+                    args.arch,
+                    mirror_url,
+                    resolved[head_sha],
+                    tmp_path / "head.bt",
+                    eval_refs,
+                    f"wave-r{args.round}",
+                )
             else:
                 eval_refs = discover_refs(repo, head_sha)
-            _, head_nodes = eval_graph(
-                bomtree_bin,
-                store_dir,
-                args.arch,
-                mirror_url,
-                resolved[head_sha],
-                tmp_path / "head.bt",
-                eval_refs,
-                f"wave-r{args.round}",
-            )
+                _, head_nodes = eval_graph_with_profiles(
+                    bomtree_bin,
+                    store_dir,
+                    args.arch,
+                    repo,
+                    head_sha,
+                    mirror_url,
+                    resolved[head_sha],
+                    tmp_path,
+                    eval_refs,
+                    f"wave-r{args.round}",
+                    profiles_path=profiles_path,
+                )
             candidate_hashes = set(pinned_targets)
         elif mode == "diff":
             base_refs = discover_refs(repo, base_sha)
             head_refs = discover_refs(repo, head_sha)
-            _, base_nodes = eval_graph(
+            _, base_nodes = eval_graph_with_profiles(
                 bomtree_bin,
                 store_dir,
                 args.arch,
+                repo,
+                base_sha,
                 mirror_url,
                 resolved[base_sha],
-                tmp_path / "base.bt",
+                tmp_path,
                 base_refs,
                 f"wave-r{args.round}-base",
+                profiles_path=profiles_path,
             )
-            _, head_nodes = eval_graph(
+            _, head_nodes = eval_graph_with_profiles(
                 bomtree_bin,
                 store_dir,
                 args.arch,
+                repo,
+                head_sha,
                 mirror_url,
                 resolved[head_sha],
-                tmp_path / "head.bt",
+                tmp_path,
                 head_refs,
                 f"wave-r{args.round}-head",
+                profiles_path=profiles_path,
             )
             base_hashes = {
                 normalize_input_hash(n.get("input_hash", ""))
@@ -2209,29 +2460,35 @@ def cmd_plan_wave(args: argparse.Namespace) -> int:
             }
         elif mode == "backfill":
             head_refs = discover_refs(repo, head_sha)
-            _, head_nodes = eval_graph(
+            _, head_nodes = eval_graph_with_profiles(
                 bomtree_bin,
                 store_dir,
                 args.arch,
+                repo,
+                head_sha,
                 mirror_url,
                 resolved[head_sha],
-                tmp_path / "head.bt",
+                tmp_path,
                 head_refs,
                 f"wave-r{args.round}-head",
+                profiles_path=profiles_path,
             )
             if min_sha == head_sha:
                 min_nodes = head_nodes
             else:
                 min_refs = discover_refs(repo, min_sha)
-                _, min_nodes = eval_graph(
+                _, min_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    min_sha,
                     mirror_url,
                     resolved[min_sha],
-                    tmp_path / "min.bt",
+                    tmp_path,
                     min_refs,
                     f"wave-r{args.round}-min",
+                    profiles_path=profiles_path,
                 )
             min_hashes = {
                 normalize_input_hash(n.get("input_hash", ""))
@@ -2241,15 +2498,18 @@ def cmd_plan_wave(args: argparse.Namespace) -> int:
             max_hashes: set[str] = set()
             if max_sha:
                 max_refs = discover_refs(repo, max_sha)
-                _, max_nodes = eval_graph(
+                _, max_nodes = eval_graph_with_profiles(
                     bomtree_bin,
                     store_dir,
                     args.arch,
+                    repo,
+                    max_sha,
                     mirror_url,
                     resolved[max_sha],
-                    tmp_path / "max.bt",
+                    tmp_path,
                     max_refs,
                     f"wave-r{args.round}-max",
+                    profiles_path=profiles_path,
                 )
                 max_hashes = {
                     normalize_input_hash(n.get("input_hash", ""))
@@ -2282,15 +2542,18 @@ def cmd_plan_wave(args: argparse.Namespace) -> int:
                     candidate_hashes.add(normalize_input_hash(n["input_hash"]))
         else:
             head_refs = discover_refs(repo, head_sha)
-            _, head_nodes = eval_graph(
+            _, head_nodes = eval_graph_with_profiles(
                 bomtree_bin,
                 store_dir,
                 args.arch,
+                repo,
+                head_sha,
                 mirror_url,
                 resolved[head_sha],
-                tmp_path / "head.bt",
+                tmp_path,
                 head_refs,
                 f"wave-r{args.round}",
+                profiles_path=profiles_path,
             )
             candidate_hashes = None
 
@@ -2857,6 +3120,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to SPDX license allowlist file",
     )
     p_plan.add_argument(
+        "--profiles",
+        default=".github/cache-profiles.json",
+        help="optional path to cache override profiles JSON file",
+    )
+    p_plan.add_argument(
         "--mode",
         choices=["auto", "diff", "backfill", "all", "explicit"],
         default="auto",
@@ -2895,6 +3163,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--allowlist",
         default=".github/cache-license-allowlist.txt",
         help="path to SPDX license allowlist file",
+    )
+    p_wave.add_argument(
+        "--profiles",
+        default=".github/cache-profiles.json",
+        help="optional path to cache override profiles JSON file",
     )
     p_wave.add_argument(
         "--mode",

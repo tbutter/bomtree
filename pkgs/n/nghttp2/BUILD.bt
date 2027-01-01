@@ -4,6 +4,9 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "nghttp2",
     version = "1.72.0",
+    ignored_cves = {
+        "CVE-2026-58055": "Already fixed upstream in 1.72.0 (commit ab28105c): verified blocked_request_buf_.rleft() == 0 check is present in src/shrpx_downstream.cc.",
+    },
     default = True,
     license = "MIT",
     homepage = "https://nghttp2.org/",

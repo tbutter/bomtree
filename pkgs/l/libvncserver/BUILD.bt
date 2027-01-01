@@ -53,6 +53,7 @@ c_package(
         patch("cve-2026-50538.patch", fixes = ["CVE-2026-50538"]),
         patch("cve-2026-32853.patch", fixes = ["CVE-2026-32853"]),
         patch("cve-2026-32854.patch", fixes = ["CVE-2026-32854"]),
+        patch("cve-2026-162669.patch", fixes = ["CVE-2026-162669"]),
     ],
     build_deps = lambda ctx: [
         "//pkgs/c/cmake",

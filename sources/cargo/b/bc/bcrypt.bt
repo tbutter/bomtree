@@ -4,6 +4,9 @@ load("//lib/rust.bt", "crate_versions")
 crate_versions(
     name = "cargo/bcrypt",
     license = "NOASSERTION",
+    ignored_cves = {
+        "CVE-2020-7689": "Not affected: unrelated product name collision (npm node.bcrypt.js truncation bug when input exceeds 255 bytes); this package is the Rust bcrypt crate.",
+    },
     versions = {
         "0.19.3": https_tarball(
             url = "https://static.crates.io/crates/bcrypt/bcrypt-0.19.3.crate",

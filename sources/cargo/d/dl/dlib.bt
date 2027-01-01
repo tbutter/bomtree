@@ -4,6 +4,9 @@ load("//lib/rust.bt", "crate_versions")
 crate_versions(
     name = "cargo/dlib",
     license = "NOASSERTION",
+    ignored_cves = {
+        "CVE-2026-24799": "Not affected: unrelated product name collision (C++ davisking/dlib bundled dlib/external/zlib buffer overflow); this package is the Rust dlib crate.",
+    },
     versions = {
         "0.5.2": https_tarball(
             url = "https://static.crates.io/crates/dlib/dlib-0.5.2.crate",

@@ -1,0 +1,18 @@
+{
+  "profiles": [
+    {
+      "name": "mesa-no-llvm",
+      "overrides": [
+        {
+          "target": "bomtree#mesa",
+          "replacement": "bomtree#mesa[-llvm]"
+        }
+      ],
+      "roots": [
+        "bomtree#desktop-labwc",
+        "bomtree#desktop-sway",
+        "bomtree#epiphany"
+      ]
+    }
+  ]
+}

@@ -21,8 +21,11 @@ from postsubmit_cache import (  # noqa: E402
     compute_wave,
     is_license_allowed,
     load_allowlist,
+    load_cache_profiles,
+    merge_profile_nodes,
     pack_shards,
     probe_cache_hashes,
+    render_workspace_bt,
 )
 
 
@@ -1986,6 +1989,133 @@ class TestPresubmitChangedEstimates(unittest.TestCase):
             legacy_txt = summary_legacy.read_text(encoding="utf-8")
             self.assertNotIn("Estimated build time", legacy_txt)
             self.assertIn("| Package | Ref | Direct | Old Input Hash | New Input Hash |", legacy_txt)
+
+
+class TestCacheOverrideProfiles(unittest.TestCase):
+    def test_render_workspace_bt_without_and_with_overrides(self) -> None:
+        plain = render_workspace_bt("file:///tmp/repo", "abc123")
+        self.assertIn('url = "file:///tmp/repo"', plain)
+        self.assertIn('rev = "abc123"', plain)
+        self.assertNotIn("overrides", plain)
+
+        ov = render_workspace_bt(
+            "file:///tmp/repo",
+            "abc123",
+            [{"target": "bomtree#mesa", "replacement": "bomtree#mesa[-llvm]"}],
+        )
+        self.assertIn("overrides = [", ov)
+        self.assertIn(
+            'override(target = "bomtree#mesa", replacement = "bomtree#mesa[-llvm]"),',
+            ov,
+        )
+
+    def test_load_real_cache_profiles(self) -> None:
+        profiles_path = REPO_ROOT / ".github" / "cache-profiles.json"
+        profiles = load_cache_profiles(str(REPO_ROOT), "HEAD", str(profiles_path))
+        self.assertEqual(len(profiles), 1)
+        prof = profiles[0]
+        self.assertEqual(prof["name"], "mesa-no-llvm")
+        self.assertEqual(
+            prof["overrides"],
+            [{"target": "bomtree#mesa", "replacement": "bomtree#mesa[-llvm]"}],
+        )
+        self.assertEqual(
+            prof["roots"],
+            ["bomtree#desktop-labwc", "bomtree#desktop-sway", "bomtree#epiphany"],
+        )
+
+    def test_merge_profile_nodes_and_wave_scheduling(self) -> None:
+        ov = [{"target": "bomtree#mesa", "replacement": "bomtree#mesa[-llvm]"}]
+        base_nodes = {
+            "glibc": {
+                "kind": "binary",
+                "package": "glibc",
+                "version": "2.44",
+                "license": "LGPL-2.1-or-later",
+                "input_hash": "sha256:aaa1",
+                "features": {},
+                "build_deps": [],
+                "runtime_deps": [],
+            },
+            "mesa": {
+                "kind": "binary",
+                "package": "mesa",
+                "version": "26.3.3",
+                "license": "MIT",
+                "input_hash": "sha256:bbb1",
+                "features": {"llvm": True},
+                "build_deps": [],
+                "runtime_deps": ["glibc"],
+            },
+            "webkitgtk": {
+                "kind": "binary",
+                "package": "webkitgtk",
+                "version": "2.54.6",
+                "license": "LGPL-2.1-or-later",
+                "input_hash": "sha256:ccc1",
+                "features": {},
+                "build_deps": [],
+                "runtime_deps": ["glibc", "mesa"],
+            },
+        }
+        profile_nodes = {
+            "glibc": dict(base_nodes["glibc"]),
+            "mesa": {
+                "kind": "binary",
+                "package": "mesa",
+                "version": "26.3.3",
+                "license": "MIT",
+                "input_hash": "sha256:bbb2",
+                "features": {"llvm": False},
+                "build_deps": [],
+                "runtime_deps": ["glibc"],
+            },
+            "webkitgtk": {
+                "kind": "binary",
+                "package": "webkitgtk",
+                "version": "2.54.6",
+                "license": "LGPL-2.1-or-later",
+                "input_hash": "sha256:ccc2",
+                "features": {},
+                "build_deps": [],
+                "runtime_deps": ["glibc", "mesa"],
+            },
+        }
+
+        merged = merge_profile_nodes(base_nodes, "mesa-no-llvm", ov, profile_nodes)
+        # Default nodes preserved without overwriting.
+        self.assertEqual(merged["mesa"]["input_hash"], "sha256:bbb1")
+        self.assertEqual(merged["webkitgtk"]["input_hash"], "sha256:ccc1")
+        self.assertNotIn("overrides", merged["webkitgtk"])
+        # Shared unchanged glibc reused rather than duplicated.
+        self.assertNotIn("profile:mesa-no-llvm::glibc", merged)
+        # Overridden nodes added under profile prefix with rewritten deps.
+        self.assertIn("profile:mesa-no-llvm::mesa", merged)
+        self.assertIn("profile:mesa-no-llvm::webkitgtk", merged)
+        ov_webkit = merged["profile:mesa-no-llvm::webkitgtk"]
+        self.assertEqual(ov_webkit["input_hash"], "sha256:ccc2")
+        self.assertEqual(ov_webkit["runtime_deps"], ["glibc", "profile:mesa-no-llvm::mesa"])
+        self.assertEqual(ov_webkit["overrides"], ov)
+        self.assertEqual(ov_webkit["profile"], "mesa-no-llvm")
+
+        allowset = frozenset({"MIT", "LGPL-2.1-or-later"})
+        # Wave 1: default graph already cached; mesa[-llvm] ready, overridden webkitgtk blocked on mesa[-llvm].
+        w1 = compute_wave(merged, allowset, {"sha256:aaa1", "sha256:bbb1", "sha256:ccc1"}, set())
+        self.assertEqual([it["ref"] for it in w1["ready"]], ["bomtree#mesa:26.3.3[-llvm]"])
+        self.assertEqual(w1["ready"][0]["overrides"], ov)
+        self.assertEqual(w1["ready"][0]["profile"], "mesa-no-llvm")
+        self.assertEqual([it["new_input_hash"] for it in w1["blocked"]], ["sha256:ccc2"])
+
+        # Wave 2: once mesa[-llvm] is cached, overridden webkitgtk becomes ready carrying overrides.
+        w2 = compute_wave(
+            merged,
+            allowset,
+            {"sha256:aaa1", "sha256:bbb1", "sha256:ccc1", "sha256:bbb2"},
+            set(),
+        )
+        self.assertEqual([it["new_input_hash"] for it in w2["ready"]], ["sha256:ccc2"])
+        self.assertEqual(w2["ready"][0]["overrides"], ov)
+        self.assertEqual(w2["ready"][0]["profile"], "mesa-no-llvm")
 
 
 if __name__ == "__main__":

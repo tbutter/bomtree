@@ -26,6 +26,9 @@ def _libssh_build_cmd(ctx):
 c_package(
     name = "libssh",
     version = "0.12.2",
+    ignored_cves = {
+        "CVE-2023-3603": "Already fixed upstream in 0.12.2: verified src/sftpserver.c caps SSH_FXP_READ msg->len <= MAX_PACKET_LEN - 1024 and checks malloc() return value for NULL.",
+    },
     default = True,
     license = "LGPL-2.1-or-later",
     homepage = "https://www.libssh.org/",

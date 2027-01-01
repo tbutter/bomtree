@@ -38,6 +38,7 @@ def _foot_build_cmd(ctx):
         'if [ -d "$OUT/out/etc" ]; then mkdir -p "$OUT/out/usr/share/factory/etc" && cp -a "$OUT/out/etc/." "$OUT/out/usr/share/factory/etc/" && rm -rf "$OUT/out/etc"; fi',
         'rm -rf "$OUT/out/var" "$OUT/out/run"',
         'find "$OUT/out" -name "*.la" -delete',
+        '! test -e "$OUT/out/usr/share/terminfo/f/foot"',
     ])
 
 c_package(
@@ -73,5 +74,5 @@ c_package(
     ],
     outputs = ["out"],
     build_cmd = _foot_build_cmd,
-    test_cmd = lambda ctx: "true" if ctx.target.os == "darwin" else 'foot --version && footclient --version && test "$(LC_ALL=C.UTF-8 locale charmap)" = "UTF-8" && test -f /usr/share/factory/etc/xdg/foot/foot.ini && ! test -e /usr/share/terminfo/f/foot',
+    test_cmd = lambda ctx: "true" if ctx.target.os == "darwin" else 'foot --version && footclient --version && test "$(LC_ALL=C.UTF-8 locale charmap)" = "UTF-8" && test -f /usr/share/factory/etc/xdg/foot/foot.ini',
 )

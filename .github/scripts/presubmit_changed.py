@@ -228,6 +228,11 @@ def node_enabled_features(node: dict) -> list[str]:
     return sorted(k for k, v in feats.items() if v)
 
 
+def node_feature_mods(node: dict) -> list[str]:
+    feats = node.get("features") or {}
+    return [k if feats[k] else f"-{k}" for k in sorted(feats)]
+
+
 def node_ident(node: dict) -> tuple[str, str, tuple[str, ...], str, str]:
     return (
         node.get("package", ""),
@@ -239,10 +244,10 @@ def node_ident(node: dict) -> tuple[str, str, tuple[str, ...], str, str]:
 
 
 def format_ref(node: dict) -> str:
-    enabled = node_enabled_features(node)
+    mods = node_feature_mods(node)
     suffix = ""
-    if enabled:
-        suffix = "[" + ",".join(enabled) + "]"
+    if mods:
+        suffix = "[" + ",".join(mods) + "]"
     return f"bomtree#{node['package']}:{node['version']}{suffix}"
 
 

@@ -20,6 +20,9 @@ def _libid3tag_build_cmd(ctx):
 c_package(
     name = "libid3tag",
     version = "0.16.4",
+    patches = [
+        patch("cve-2026-145361.patch", fixes = ["CVE-2026-145361"]),
+    ],
     default = True,
     license = "GPL-2.0-or-later",
     homepage = "https://codeberg.org/tenacityteam/libid3tag",

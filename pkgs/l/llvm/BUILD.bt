@@ -1,7 +1,29 @@
 load("//lib/fetch.bt", "https_tarball")
-load("//lib/c.bt", "c_package")
+
+def _llvm_target_arch(ctx):
+    if ctx.target.arch == "aarch64":
+        return "AArch64"
+    return "X86"
+
+def _llvm_runtime_deps(ctx):
+    if ctx.target.os == "darwin":
+        return [
+            "//pkgs/z/zlib",
+        ]
+    return [
+        "//pkgs/g/glibc",
+        "//pkgs/g/gcc",
+        "//pkgs/z/zlib",
+    ]
 
 def _llvm_build_cmd(ctx):
+    split_libs = [
+        'mkdir -p "$OUT/libs/usr/lib"',
+        'mv "$OUT/out/usr/lib"/libLLVM*.dylib "$OUT/out/usr/lib"/libLTO*.dylib "$OUT/out/usr/lib"/libRemarks*.dylib "$OUT/libs/usr/lib/"',
+    ] if ctx.target.os == "darwin" else [
+        'mkdir -p "$OUT/libs/usr/lib"',
+        'mv "$OUT/out/usr/lib"/libLLVM*.so* "$OUT/out/usr/lib"/libLTO.so* "$OUT/out/usr/lib"/libRemarks.so* "$OUT/libs/usr/lib/"',
+    ]
     return "\n".join([
         'JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)"',
         " ".join([
@@ -15,7 +37,7 @@ def _llvm_build_cmd(ctx):
             "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_SKIP_RPATH=ON",
             '-DLLVM_ENABLE_PROJECTS=""',
-            '-DLLVM_TARGETS_TO_BUILD="X86;AArch64"',
+            '-DLLVM_TARGETS_TO_BUILD="' + _llvm_target_arch(ctx) + '"',
             "-DLLVM_BUILD_LLVM_DYLIB=ON",
             "-DLLVM_LINK_LLVM_DYLIB=ON",
             "-DLLVM_INCLUDE_TESTS=OFF",
@@ -30,13 +52,27 @@ def _llvm_build_cmd(ctx):
         ]),
         'cmake --build build -j"$JOBS"',
         'DESTDIR="$OUT/out" cmake --install build',
+    ] + split_libs)
+
+def _llvm_test_cmd(ctx):
+    if ctx.target.os == "darwin":
+        return 'llvm-config --version | grep -q "^23\\.1\\.8"'
+    want_target = _llvm_target_arch(ctx)
+    return "\n".join([
+        "set -eu",
+        'llvm-config --version | grep -q "^23\\.1\\.8"',
+        'llvm-config --targets-built | grep -qx "' + want_target + '"',
+        'test -n "$(ls /usr/lib/bomtree/llvm-libs-*/libLLVM.so.23.1 2>/dev/null)"',
+        'if command -v ldd >/dev/null 2>&1; then ! ldd /usr/bin/llvm-config 2>&1 | grep -q "not found"; fi',
     ])
 
-c_package(
+package(
     name = "llvm",
     version = "23.1.8",
     default = True,
+    kind = "binary",
     license = "Apache-2.0 WITH LLVM-exception",
+    purl = "pkg:bomtree/llvm@23.1.8",
     homepage = "https://llvm.org/",
     description = "Collection of modular and reusable compiler and toolchain technologies",
     src = https_tarball(
@@ -53,13 +89,12 @@ c_package(
         "//pkgs/c/cmake",
         "//pkgs/p/python",
     ],
-    runtime_deps = lambda ctx: [
-        "//pkgs/z/zlib",
-    ] if ctx.target.os == "darwin" else [
-        "//pkgs/g/glibc",
-        "//pkgs/g/gcc",
-        "//pkgs/z/zlib",
-    ],
-    outputs = ["out", "dev"],
+    runtime_deps = _llvm_runtime_deps,
+    output_deps = lambda ctx: {
+        "libs": _llvm_runtime_deps(ctx),
+        "out": ["^libs"] + _llvm_runtime_deps(ctx),
+    },
+    outputs = ["out", "libs", "dev"],
     build_cmd = _llvm_build_cmd,
+    test_cmd = _llvm_test_cmd,
 )

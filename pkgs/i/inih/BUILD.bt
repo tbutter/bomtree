@@ -28,6 +28,9 @@ def _inih_build_cmd(ctx):
 c_package(
     name = "inih",
     version = "63",
+    ignored_cves = {
+        "CVE-2025-71450": "Already fixed upstream in r63 (commit 8e06f6b7 / PR #206): verified abyss_len check is present in ini.c.",
+    },
     default = True,
     license = "BSD-3-Clause",
     homepage = "https://github.com/benhoyt/inih",

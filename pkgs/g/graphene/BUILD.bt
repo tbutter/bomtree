@@ -48,6 +48,9 @@ c_package(
     version = "1.10.8",
     default = True,
     ignored_cves = {
+        "CVE-2024-1984": "Not affected: unrelated product name collision (WordPress Graphene theme unauthorized access via meta tag); this package is the ebassi/graphene C library.",
+        "CVE-2026-17025": "Not affected: unrelated product name collision (WordPress Graphene theme stored XSS); this package is the ebassi/graphene C library.",
+        "CVE-2026-81281": "Not affected: unrelated product name collision (WordPress Graphene theme subscriber XSS); this package is the ebassi/graphene C library.",
         "CVE-2026-152363": "Not affected: unrelated product name collision (WordPress Graphene theme XSS by Graphene Digital PLT, fixed in 2.9.7); this package is the ebassi/graphene C library for graphic data types.",
     },
     description = "Thin layer of graphic data types for C and GObject",

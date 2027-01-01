@@ -4,6 +4,9 @@ load("//lib/rust.bt", "crate_versions")
 crate_versions(
     name = "cargo/dav1d",
     license = "NOASSERTION",
+    ignored_cves = {
+        "CVE-2024-1580": "Not affected: C VideoLAN dav1d AV1 decoder vulnerability (< 1.4.0); this package is the Rust FFI binding crate. C dav1d in bomtree is 1.6.0.",
+    },
     versions = {
         "0.11.1": https_tarball(
             url = "https://static.crates.io/crates/dav1d/dav1d-0.11.1.crate",

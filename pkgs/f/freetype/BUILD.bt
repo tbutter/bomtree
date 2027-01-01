@@ -4,6 +4,9 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "freetype",
     version = "2.15.0",
+    ignored_cves = {
+        "CVE-2026-23865": "Already fixed upstream in 2.15.0: src/truetype/ttgxvar.c uses FT_QALLOC_MULT() -> ft_mem_qrealloc() with new_count > FT_INT_MAX / item_size overflow check.",
+    },
     default = True,
     license = "FTL OR GPL-2.0-or-later",
     homepage = "https://freetype.org/",

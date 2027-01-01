@@ -5,6 +5,8 @@ crate_versions(
     name = "cargo/gdk-pixbuf",
     license = "NOASSERTION",
     ignored_cves = {
+        "CVE-2025-6199": "Not affected: GNOME C gdk-pixbuf GIF LZW decoder vulnerability; this package is the Rust gdk-pixbuf FFI binding crate (gtk-rs/gtk-rs-core). C gdk-pixbuf is tracked separately under //pkgs/g/gdk-pixbuf.",
+        "CVE-2026-16768": "Not affected: GNOME C gdk-pixbuf ICO palette OOB read vulnerability; this package is the Rust gdk-pixbuf FFI binding crate (gtk-rs/gtk-rs-core). C gdk-pixbuf is tracked separately under //pkgs/g/gdk-pixbuf.",
         "CVE-2025-7345": "Not affected: GNOME C gdk-pixbuf vulnerability (io-jpeg.c); this package is the Rust gdk-pixbuf FFI binding crate (gtk-rs/gtk-rs-core). C gdk-pixbuf is tracked separately under //pkgs/g/gdk-pixbuf.",
     },
     versions = {

@@ -39,6 +39,12 @@ _python(
         patch("3.12-cve-2026-16052.patch", fixes = ["CVE-2026-16052"]),
         patch("cve-2025-15367.patch", fixes = ["CVE-2025-15367"]),
         patch("cve-2026-147483.patch", fixes = ["CVE-2026-147483"]),
+        patch("cve-2025-12781.patch", fixes = ["CVE-2025-12781"]),
+        patch("3.12-cve-2025-15366.patch", fixes = ["CVE-2025-15366"]),
+        patch("3.12-cve-2026-3446.patch", fixes = ["CVE-2026-3446"]),
+        patch("3.12-cve-2026-6019.patch", fixes = ["CVE-2026-6019"]),
+        patch("cve-2026-19552.patch", fixes = ["CVE-2026-19552"]),
+        patch("3.12-cve-2026-159501.patch", fixes = ["CVE-2026-159501"]),
     ],
     ignored_cves = {
         "CVE-2024-12254": "Already fixed upstream in 3.12.16 via commit 9aa0deb2ee (gh-127655); the CVE record only lists < 3.14.0a1 without the 3.12 backport range.",
@@ -63,6 +69,9 @@ _python(
         patch("3.13-cve-2026-16052.patch", fixes = ["CVE-2026-16052"]),
         patch("cve-2025-15367.patch", fixes = ["CVE-2025-15367"]),
         patch("cve-2026-147483.patch", fixes = ["CVE-2026-147483"]),
+        patch("cve-2025-12781.patch", fixes = ["CVE-2025-12781"]),
+        patch("cve-2026-19552.patch", fixes = ["CVE-2026-19552"]),
+        patch("3.13-cve-2026-159501.patch", fixes = ["CVE-2026-159501"]),
     ],
     ignored_cves = {
         "CVE-2024-12254": "Already fixed upstream in 3.13.18 via commit 71e8429ac8 (gh-127655); the CVE record only lists < 3.14.0a1 without the 3.13 backport range.",

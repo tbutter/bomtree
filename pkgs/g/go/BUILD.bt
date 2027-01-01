@@ -64,7 +64,7 @@ def _go_build_cmd(ctx):
     ])
     return "\n".join(lines)
 
-def _go(version, alias, hash, default = False, bootstrap_version = "1.24.6"):
+def _go(version, alias, hash, default = False, bootstrap_version = "1.24.6", ignored_cves = None):
     package(
         name = "go",
         version = version,
@@ -83,7 +83,17 @@ def _go(version, alias, hash, default = False, bootstrap_version = "1.24.6"):
         extra_srcs = _make_go_bootstrap_srcs(bootstrap_version),
         runtime_deps = lambda ctx: [] if ctx.target.os == "darwin" else ["//pkgs/g/glibc"],
         outputs = ["out", "doc"],
+        ignored_cves = ignored_cves,
         build_cmd = _go_build_cmd,
     )
 
-_go("1.27.5", "1.27", "sha256:72b8bac669666b1a72706f0703babf8936f316183afd4cdc479adb2a59b34779", default = True, bootstrap_version = "1.24.6")
+_go(
+    "1.27.5",
+    "1.27",
+    "sha256:72b8bac669666b1a72706f0703babf8936f316183afd4cdc479adb2a59b34779",
+    default = True,
+    bootstrap_version = "1.24.6",
+    ignored_cves = {
+        "CVE-2024-24787": "Already fixed upstream since Go 1.22.3 (CL 583815): verified -lto_library is rejected in cmd/go/internal/work/security.go in 1.27.5.",
+    },
+)

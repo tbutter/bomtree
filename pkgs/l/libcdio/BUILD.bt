@@ -4,6 +4,9 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "libcdio",
     version = "2.4.0",
+    patches = [
+        patch("cve-2026-146825.patch", fixes = ["CVE-2026-146825"]),
+    ],
     default = True,
     license = "GPL-3.0-or-later",
     homepage = "https://www.gnu.org/software/libcdio/",

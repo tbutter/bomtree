@@ -4,6 +4,9 @@ load("//lib/c.bt", "c_package")
 c_package(
     name = "nano",
     version = "9.4",
+    ignored_cves = {
+        "CVE-2024-5742": "Already fixed upstream in 9.4: verified src/files.c opens emergency save files with O_EXCL and mode S_IRUSR|S_IWUSR (0600).",
+    },
     default = True,
     license = "GPL-3.0-or-later",
     homepage = "https://www.nano-editor.org/",

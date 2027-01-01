@@ -4,6 +4,12 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "popt",
     version = "1.19",
+    patches = [
+        patch("cve-2026-18739.patch", fixes = ["CVE-2026-18739"]),
+        patch("cve-2026-18743.patch", fixes = ["CVE-2026-18743"]),
+        "popt-allocating-printf.patch",
+        patch("cve-2026-18839.patch", fixes = ["CVE-2026-18839"]),
+    ],
     default = True,
     license = "MIT",
     homepage = "https://github.com/rpm-software-management/popt",

@@ -13,6 +13,11 @@ autotools_package(
         hash = "sha256:efa50ef983137eefc0a02fdb51509d624b5e3295c980aa127ceee4183455499e",
         strip_prefix = "cpio-2.15",
     ),
+    patches = [
+        patch("cve-2026-66484-1.patch", fixes = ["CVE-2026-66484"]),
+        patch("cve-2026-66484-2.patch", fixes = []),
+        patch("cve-2026-66486.patch", fixes = ["CVE-2026-66486"]),
+    ],
     build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",
         "//pkgs/m/make",

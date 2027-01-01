@@ -12,6 +12,9 @@ autotools_package(
         hash = "sha256:f25c6ab51548a73a75558742fb031e0625d6485fe5f9155949d6486a2408ab66",
         strip_prefix = "m4-1.4.21",
     ),
+    patches = [
+        patch("m4-cve-2026-107189.patch", fixes = ["CVE-2026-107189"]),
+    ],
     build_deps = ["//pkgs/g/gcc", "//pkgs/m/make"],
     runtime_deps = ["//pkgs/g/glibc"],
     outputs = ["out", "doc"],

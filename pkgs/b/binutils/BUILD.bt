@@ -4,6 +4,12 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "binutils",
     version = "2.47",
+    ignored_cves = {
+        "CVE-2023-25584": "Already fixed upstream in 2.47 (commit 77c225bd): verified bfd_size_type length and bounds checks in bfd/vms-alpha.c.",
+        "CVE-2023-25585": "Already fixed upstream in 2.47 (PR 29892): bfd/vms-alpha.c module parsing fix included in 2.47.",
+        "CVE-2023-25586": "Already fixed upstream in 2.47 (PR 29855): verified bfd_init_section_decompress_status handling in bfd/compress.c.",
+        "CVE-2023-25588": "Already fixed upstream in 2.47 (PR 29677): verified the_bfd initialization in bfd/mach-o.c.",
+    },
     license = "GPL-3.0-or-later",
     homepage = "https://www.gnu.org/software/binutils/",
     description = "GNU collection of binary tools including linker and assembler",

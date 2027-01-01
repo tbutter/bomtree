@@ -35,6 +35,12 @@ def _glib_networking_test_cmd(ctx):
 c_package(
     name = "glib-networking",
     version = "2.80.1",
+    ignored_cves = {
+        "CVE-2025-60018": "Not affected: vulnerability is in the OpenSSL TLS backend (BIO_write return check); this recipe compiles with -Dgnutls=enabled -Dopenssl=disabled.",
+        "CVE-2025-60019": "Not affected: vulnerability is in the OpenSSL TLS backend (allocation check); this recipe compiles with -Dgnutls=enabled -Dopenssl=disabled.",
+        "CVE-2026-2574": "Not affected: vulnerability is in the OpenSSL TLS backend; this recipe compiles with -Dgnutls=enabled -Dopenssl=disabled.",
+        "CVE-2026-163044": "Not affected: vulnerability is in the macOS OpenSSL TLS backend (kSecTrustSettingsResultDeny); this recipe compiles with -Dgnutls=enabled -Dopenssl=disabled.",
+    },
     default = True,
     description = "Network extensions for GLib GIO (GnuTLS backend)",
     license = "LGPL-2.1-or-later",

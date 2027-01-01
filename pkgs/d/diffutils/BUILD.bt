@@ -13,6 +13,9 @@ c_package(
         hash = "sha256:7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd",
         strip_prefix = "diffutils-3.12",
     ),
+    patches = [
+        patch("diffutils-cve-2026-53910.patch", fixes = ["CVE-2026-53910"]),
+    ],
     build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",
         "//pkgs/m/make",

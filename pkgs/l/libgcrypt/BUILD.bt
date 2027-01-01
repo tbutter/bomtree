@@ -4,6 +4,9 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "libgcrypt",
     version = "1.12.5",
+    ignored_cves = {
+        "CVE-2024-2236": "Already fixed upstream in libgcrypt 1.10.3/1.11.0 (verified in 1.12.5 NEWS and cipher/rsa.c PKCS#1 v1.5 constant-time handling); CVE record reflects RHEL version numbering.",
+    },
     default = True,
     license = "LGPL-2.1-or-later AND GPL-2.0-or-later",
     homepage = "https://gnupg.org/software/libgcrypt/",

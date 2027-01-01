@@ -4,6 +4,12 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "libnet",
     version = "1.3",
+    ignored_cves = {
+        "CVE-2026-40558": "Not affected: unrelated product name collision (Perl perl-libnet Net::FTP PASV reply issue); this package is the C packet-construction library libnet/libnet.",
+        "CVE-2026-93469": "Not affected: unrelated product name collision (Perl perl-libnet Net::Cmd unbounded response buffering); this package is the C packet-construction library libnet/libnet.",
+        "CVE-2026-140091": "Not affected: unrelated product name collision (Perl perl-libnet Net::FTP active mode peer check); this package is the C packet-construction library libnet/libnet.",
+        "CVE-2026-160810": "Not affected: unrelated product name collision (Perl perl-libnet Net::SMTP parameter injection); this package is the C packet-construction library libnet/libnet.",
+    },
     default = True,
     license = "BSD-2-Clause",
     homepage = "https://github.com/libnet/libnet",

@@ -167,6 +167,7 @@ jobs:
           ARGS=(
             --repo "$GITHUB_WORKSPACE"
             --allowlist .github/cache-license-allowlist.txt
+            --profiles .github/cache-profiles.json
             --mode "$MODE"
             --head "$TARGET_SHA"
             --bomtree "$RUNNER_TEMP/bin/bomtree"

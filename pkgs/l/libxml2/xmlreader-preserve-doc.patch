@@ -1,0 +1,19 @@
+diff --git a/xmlreader.c b/xmlreader.c
+index 9a968b3fb..7b3d6c3b5 100644
+--- a/xmlreader.c
++++ b/xmlreader.c
+@@ -4803,6 +4803,11 @@ xmlTextReaderSetup(xmlTextReader *reader,
+ 	    xmlParserInputPtr inputStream;
+ 	    xmlParserInputBufferPtr buf;
+ 
++            if (reader->preserve != 0)
++                reader->ctxt->myDoc = NULL;
++            reader->preserve = 0;
++            reader->preserves = 0;
++
+ 	    xmlCtxtReset(reader->ctxt);
+ 	    buf = xmlAllocParserInputBuffer(XML_CHAR_ENCODING_NONE);
+ 	    if (buf == NULL) return(-1);
+-- 
+GitLab
+

@@ -4,6 +4,10 @@ load("//lib/c.bt", "c_package")
 c_package(
     name = "nmap",
     version = "7.993",
+    ignored_cves = {
+        "CVE-2026-58058": "Already fixed upstream in 7.993 (commit bb6754e7): verified IPv6 extension header bounds check (if (p + 8 > end)) in libnetutil/netutil.cc.",
+        "CVE-2026-72712": "Already fixed upstream in 7.993: verified Packet:parse_options() in nselib/packet.lua breaks on zero- or 1-length options (if not l or l < 2 then break end).",
+    },
     default = True,
     license = "LicenseRef-NPSL-0.95",
     homepage = "https://nmap.org/",

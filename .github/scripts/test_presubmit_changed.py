@@ -31,7 +31,16 @@ class TestFormatRef(unittest.TestCase):
             "features": {"http3": False, "geoip": False},
         }
         self.assertEqual(node_enabled_features(node), [])
-        self.assertEqual(format_ref(node), "bomtree#nginx:1.27.3")
+        self.assertEqual(format_ref(node), "bomtree#nginx:1.27.3[-geoip,-http3]")
+
+    def test_disabled_default_on_feature(self) -> None:
+        node = {
+            "package": "mesa",
+            "version": "26.3.3",
+            "features": {"llvm": False},
+        }
+        self.assertEqual(node_enabled_features(node), [])
+        self.assertEqual(format_ref(node), "bomtree#mesa:26.3.3[-llvm]")
 
     def test_single_enabled_feature(self) -> None:
         node = {
@@ -49,7 +58,7 @@ class TestFormatRef(unittest.TestCase):
             "features": {"http3": True, "geoip": False, "brotli": True},
         }
         self.assertEqual(node_enabled_features(node), ["brotli", "http3"])
-        self.assertEqual(format_ref(node), "bomtree#nginx:1.27.3[brotli,http3]")
+        self.assertEqual(format_ref(node), "bomtree#nginx:1.27.3[brotli,-geoip,http3]")
 
 
 class TestOrderChangedItems(unittest.TestCase):

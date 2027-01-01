@@ -45,21 +45,16 @@ def _libgeotiff_test_cmd(ctx):
 
 c_package(
     name = "libgeotiff",
-    version = "1.7.4",
+    version = "1.7.5",
     default = True,
     description = "Library for reading and writing GeoTIFF geospatial raster files",
     license = "MIT",
     homepage = "https://github.com/OSGeo/libgeotiff",
     src = https_tarball(
-        url = "https://github.com/OSGeo/libgeotiff/releases/download/1.7.4/libgeotiff-1.7.4.tar.gz",
-        hash = "sha256:c598d04fdf2ba25c4352844dafa81dde3f7fd968daa7ad131228cd91e9d3dc47",
-        strip_prefix = "libgeotiff-1.7.4",
+        url = "https://download.osgeo.org/geotiff/libgeotiff/libgeotiff-1.7.5.tar.gz",
+        hash = "sha256:8307854bb4fe49ae40889229e4648552385b027779d904a0bf9957ba562185ec",
+        strip_prefix = "libgeotiff-1.7.5",
     ),
-    patches = [
-        patch("cve-2026-138214.patch", fixes = ["CVE-2026-138214"]),
-        patch("cve-2026-138215.patch", fixes = ["CVE-2026-138215"]),
-        patch("cve-2026-149141-149142.patch", fixes = ["CVE-2026-149141", "CVE-2026-149142"]),
-    ],
     build_deps = lambda ctx: [
         "//pkgs/c/cmake",
         "//pkgs/p/pkg-config",

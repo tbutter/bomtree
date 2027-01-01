@@ -44,6 +44,9 @@ c_package(
         patch("cve-2026-136170.patch", fixes = ["CVE-2026-136170"]),
         patch("cve-2026-136172.patch", fixes = ["CVE-2026-136172"]),
         patch("cve-2026-138382.patch", fixes = ["CVE-2026-138382"]),
+        patch("cve-2026-129479.patch", fixes = ["CVE-2026-129479"]),
+        patch("cve-2026-134782.patch", fixes = ["CVE-2026-134782"]),
+        patch("cve-2026-138301.patch", fixes = ["CVE-2026-138301"]),
     ],
     build_deps = lambda ctx: ["//pkgs/c/cmake"] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",

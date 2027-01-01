@@ -52,6 +52,9 @@ def _pulseaudio_build_cmd(ctx):
 c_package(
     name = "pulseaudio",
     version = "17.0",
+    ignored_cves = {
+        "CVE-2024-11586": "Not affected: Ubuntu-specific Bluetooth headset crash; this recipe builds PulseAudio with -Dbluez5=disabled.",
+    },
     default = True,
     license = "LGPL-2.1-or-later",
     homepage = "https://www.freedesktop.org/wiki/Software/PulseAudio/",
