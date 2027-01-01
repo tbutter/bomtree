@@ -12,6 +12,9 @@ def _libdisplay_info_build_cmd(ctx):
 c_package(
     name = "libdisplay-info",
     version = "0.4.0",
+    patches = [
+        patch("cve-2026-112271-112272.patch", fixes = ["CVE-2026-112271", "CVE-2026-112272"]),
+    ],
     default = True,
     license = "MIT",
     homepage = "https://gitlab.freedesktop.org/emersion/libdisplay-info",

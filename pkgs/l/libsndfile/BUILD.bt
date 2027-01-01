@@ -13,6 +13,11 @@ autotools_package(
         hash = "sha256:3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e",
         strip_prefix = "libsndfile-1.2.2",
     ),
+    patches = [
+        patch("cve-2024-50612.patch", fixes = ["CVE-2024-50612"]),
+        patch("cve-2024-50613.patch", fixes = ["CVE-2024-50613"]),
+        patch("cve-2026-159355.patch", fixes = ["CVE-2026-159355"]),
+    ],
     build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",
         "//pkgs/m/make",

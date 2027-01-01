@@ -4,6 +4,10 @@ load("//lib/rust.bt", "crate_versions")
 crate_versions(
     name = "cargo/bytes",
     license = "NOASSERTION",
+    patches = {
+        "1.10.1": [patch("cve-2026-25541.patch", fixes = ["CVE-2026-25541"])],
+        "1.6.0": [patch("cve-2026-25541-1.6.0.patch", fixes = ["CVE-2026-25541"])],
+    },
     versions = {
         "1.10.1": https_tarball(
             url = "https://static.crates.io/crates/bytes/bytes-1.10.1.crate",
