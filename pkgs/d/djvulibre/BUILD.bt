@@ -13,6 +13,12 @@ autotools_package(
         hash = "sha256:ee5e457d4cfebe566f94b99e5e3d3cc7f5c79ddb741c2ac2ba2e456f00329644",
         strip_prefix = "djvulibre-3.5.30",
     ),
+    patches = [
+        patch("cve-2026-145798.patch", fixes = ["CVE-2026-145798"]),
+        patch("cve-2026-145799-146832.patch", fixes = ["CVE-2026-145799", "CVE-2026-146832"]),
+        patch("cve-2026-149829.patch", fixes = ["CVE-2026-149829"]),
+        patch("cve-2026-162066-162067.patch", fixes = ["CVE-2026-162066", "CVE-2026-162067"]),
+    ],
     build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/gcc",
         "//pkgs/m/make",

@@ -118,6 +118,10 @@ for f in glob.glob(d+"/*.cmake"):
 c_package(
     name = "opencv",
     version = "5.1.0",
+    patches = [
+        patch("cve-2026-135290.patch", fixes = ["CVE-2026-135290"]),
+        patch("cve-2026-137083.patch", fixes = ["CVE-2026-137083"]),
+    ],
     default = True,
     license = "Apache-2.0",
     homepage = "https://opencv.org/",

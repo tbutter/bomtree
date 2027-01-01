@@ -13,6 +13,9 @@ def _unzip_build_cmd(ctx):
 c_package(
     name = "unzip",
     version = "6.0",
+    patches = [
+        patch("cve-2022-0529-0530.patch", fixes = ["CVE-2022-0529", "CVE-2022-0530"]),
+    ],
     default = True,
     license = "Info-ZIP",
     homepage = "https://infozip.sourceforge.net/UnZip.html",
