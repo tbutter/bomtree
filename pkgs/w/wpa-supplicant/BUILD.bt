@@ -17,6 +17,10 @@ def _wpa_build_cmd(ctx):
 c_package(
     name = "wpa-supplicant",
     version = "2.12.2",
+    patches = [
+        patch("cve-2026-162675-1.patch", fixes = ["CVE-2026-162675"]),
+        patch("cve-2026-162675-2.patch", fixes = ["CVE-2026-162675"]),
+    ],
     default = True,
     license = "BSD-3-Clause",
     homepage = "https://w1.fi/wpa_supplicant/",

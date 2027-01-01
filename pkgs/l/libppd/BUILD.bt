@@ -42,6 +42,10 @@ def _libppd_test_cmd(ctx):
 c_package(
     name = "libppd",
     version = "2.1.1",
+    patches = [
+        patch("cve-2026-157249.patch", fixes = ["CVE-2026-157249"]),
+        patch("cve-2026-157250.patch", fixes = ["CVE-2026-157250"]),
+    ],
     default = True,
     description = "OpenPrinting legacy PPD file support library for CUPS",
     license = "Apache-2.0 WITH LLVM-exception",

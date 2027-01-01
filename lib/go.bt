@@ -1,6 +1,6 @@
 # Go binary and first-class Go module source package helpers.
 
-def go_module_versions(name, license, versions, homepage = "", maintainer = "", description = "", patches = None):
+def go_module_versions(name, license, versions, homepage = "", maintainer = "", description = "", patches = None, ignored_cves = None):
     mod = name.removeprefix("go-mod/")
     extra = {}
     if homepage:
@@ -13,6 +13,8 @@ def go_module_versions(name, license, versions, homepage = "", maintainer = "", 
         for pver in patches:
             if pver not in versions:
                 fail("go_module_versions(%r): patches key %r is not in versions" % (name, pver))
+    if ignored_cves != None:
+        extra["ignored_cves"] = ignored_cves
     for ver, src in versions.items():
         ver_extra = dict(extra)
         if patches != None and ver in patches:

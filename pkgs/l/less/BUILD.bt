@@ -4,6 +4,10 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "less",
     version = "710",
+    patches = [
+        patch("cve-2026-145754.patch", fixes = ["CVE-2026-145754"]),
+        patch("cve-2026-158802.patch", fixes = ["CVE-2026-158802"]),
+    ],
     default = True,
     license = "GPL-3.0-or-later OR BSD-2-Clause",
     homepage = "https://www.greenwoodsoftware.com/less/",

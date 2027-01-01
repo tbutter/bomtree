@@ -5,6 +5,15 @@ go_module_versions(
     name = "go-mod/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
     license = "NOASSERTION",
     homepage = "https://pkg.go.dev/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
+    patches = {
+        "1.46.0": [
+            patch("otlptracehttp-cve-2026-162186.patch", fixes = ["CVE-2026-162186"]),
+            patch("otlptracehttp-cve-2026-162195.patch", fixes = ["CVE-2026-162195"]),
+        ],
+    },
+    ignored_cves = {
+        "CVE-2026-162188": "otlptracehttp does not contain transform/utf8.go; trace UTF-8 sanitization lives in otlptrace (patched in this commit).",
+    },
     versions = {
         "1.46.0": https(
             url = "https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/@v/v1.46.0.zip",

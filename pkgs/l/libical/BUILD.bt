@@ -29,6 +29,12 @@ def _libical_build_cmd(ctx):
 c_package(
     name = "libical",
     version = "4.0.9",
+    patches = [
+        patch("cve-2026-157265.patch", fixes = ["CVE-2026-157265"]),
+        patch("cve-2026-161560.patch", fixes = ["CVE-2026-161560"]),
+        patch("cve-2026-162446.patch", fixes = ["CVE-2026-162446"]),
+        patch("cve-2026-162447.patch", fixes = ["CVE-2026-162447"]),
+    ],
     default = True,
     license = "LGPL-2.1-only OR MPL-2.0",
     homepage = "https://github.com/libical/libical",

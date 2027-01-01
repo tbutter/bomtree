@@ -5,6 +5,15 @@ go_module_versions(
     name = "go-mod/go.opentelemetry.io/otel/exporters/otlp/otlptrace",
     license = "NOASSERTION",
     homepage = "https://pkg.go.dev/go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+    patches = {
+        "1.46.0": [
+            patch("otlptrace-cve-2026-162188.patch", fixes = ["CVE-2026-162188"]),
+        ],
+    },
+    ignored_cves = {
+        "CVE-2026-162186": "otlptrace does not contain internal/retry/retry.go; affected retry logic lives in otlptracegrpc/otlptracehttp (patched in this commit).",
+        "CVE-2026-162195": "otlptrace does not contain envconfig/options/observ code; affected diagnostics live in otlptracegrpc/otlptracehttp (patched in this commit).",
+    },
     versions = {
         "1.46.0": https(
             url = "https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlptrace/@v/v1.46.0.zip",

@@ -36,7 +36,7 @@ def _avahi_build_cmd(ctx):
     return "\n".join([
         'JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)"',
         'find . \\( -name aclocal.m4 -o -name configure -o -name config.h.in -o -name Makefile.in -o -name "*.info" \\) -exec touch {} +',
-        "CPPFLAGS=\"-I/usr/lib/dbus-1.0/include ${CPPFLAGS:-}\" ./configure " + " ".join(flags),
+        "CPPFLAGS=\"-I/usr/lib/dbus-1.0/include " + ("-DHAVE_GETRANDOM -DHAVE_SYS_RANDOM_H " if ctx.target.os != "darwin" else "") + "${CPPFLAGS:-}\" ./configure " + " ".join(flags),
         'make -j"$JOBS" MAKEINFO=true ACLOCAL=true AUTOCONF=true AUTOMAKE=true AUTOHEADER=true',
         'make install DESTDIR="$OUT/out" MAKEINFO=true ACLOCAL=true AUTOCONF=true AUTOMAKE=true AUTOHEADER=true',
         'rm -f "$OUT/out/usr/lib/"*.la "$OUT/out/usr/lib/"*.a',
@@ -55,6 +55,22 @@ autotools_package(
         hash = "sha256:060309d7a333d38d951bc27598c677af1796934dbd98e1024e7ad8de798fedda",
         strip_prefix = "avahi-0.8",
     ),
+    patches = [
+        patch("cve-2023-38469.patch", fixes = ["CVE-2023-38469"]),
+        patch("cve-2023-38470.patch", fixes = ["CVE-2023-38470"]),
+        patch("cve-2023-38471.patch", fixes = ["CVE-2023-38471"]),
+        patch("cve-2023-38472.patch", fixes = ["CVE-2023-38472"]),
+        patch("cve-2023-38473.patch", fixes = ["CVE-2023-38473"]),
+        patch("cve-2024-52615.patch", fixes = ["CVE-2024-52615"]),
+        patch("cve-2024-52616.patch", fixes = ["CVE-2024-52616"]),
+        patch("cve-2025-68276.patch", fixes = ["CVE-2025-68276"]),
+        patch("cve-2025-68468.patch", fixes = ["CVE-2025-68468"]),
+        patch("cve-2025-68471.patch", fixes = ["CVE-2025-68471"]),
+        patch("cve-2026-24401.patch", fixes = ["CVE-2026-24401"]),
+        patch("cve-2026-34933.patch", fixes = ["CVE-2026-34933"]),
+        patch("cve-2026-58406.patch", fixes = ["CVE-2026-58406"]),
+        patch("cve-2026-59987.patch", fixes = ["CVE-2026-59987"]),
+    ],
     build_deps = lambda ctx: [
         "//pkgs/p/pkg-config",
     ] if ctx.target.os == "darwin" else [

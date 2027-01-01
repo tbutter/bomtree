@@ -41,6 +41,9 @@ for f in glob.glob(d+"/*.cmake"):
 c_package(
     name = "leptonica",
     version = "1.87.0",
+    patches = [
+        patch("cve-2026-137063.patch", fixes = ["CVE-2026-137063"]),
+    ],
     default = True,
     license = "BSD-2-Clause",
     homepage = "http://www.leptonica.org/",

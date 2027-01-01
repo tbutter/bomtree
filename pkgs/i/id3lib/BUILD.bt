@@ -25,6 +25,10 @@ def _id3lib_build_cmd(ctx):
 c_package(
     name = "id3lib",
     version = "3.8.3",
+    patches = [
+        patch("cve-2003-20002.patch", fixes = ["CVE-2003-20002"]),
+        patch("cve-2026-151649.patch", fixes = ["CVE-2026-151649"]),
+    ],
     default = True,
     license = "LGPL-2.0-or-later",
     homepage = "https://id3lib.sourceforge.net/",

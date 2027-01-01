@@ -5,6 +5,13 @@ go_module_versions(
     name = "go-mod/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc",
     license = "NOASSERTION",
     homepage = "https://pkg.go.dev/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc",
+    patches = {
+        "1.46.0": [
+            patch("otlpmetricgrpc-cve-2026-162186.patch", fixes = ["CVE-2026-162186"]),
+            patch("otlpmetricgrpc-cve-2026-162188.patch", fixes = ["CVE-2026-162188"]),
+            patch("otlpmetricgrpc-cve-2026-162195.patch", fixes = ["CVE-2026-162195"]),
+        ],
+    },
     versions = {
         "1.46.0": https(
             url = "https://proxy.golang.org/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/@v/v1.46.0.zip",

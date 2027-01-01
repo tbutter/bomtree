@@ -5,6 +5,12 @@ go_module_versions(
     name = "go-mod/go.opentelemetry.io/otel",
     license = "NOASSERTION",
     homepage = "https://pkg.go.dev/go.opentelemetry.io/otel",
+    ignored_cves = {
+        "CVE-2026-128085": "Root go.opentelemetry.io/otel module contains only .tmpl templates; affected truncate() code lives in otel/sdk (patched in this commit).",
+        "CVE-2026-162186": "Root go.opentelemetry.io/otel module contains only .tmpl templates; affected retry.go lives in otlplog/otlpmetric/otlptrace exporters (patched in this commit).",
+        "CVE-2026-162188": "Root go.opentelemetry.io/otel module contains only .tmpl templates; affected transform/utf8.go lives in otlplog/otlpmetric/otlptrace exporters (patched in this commit).",
+        "CVE-2026-162195": "Root go.opentelemetry.io/otel module contains only .tmpl templates; affected config/envconfig/options files live in otel/sdk and OTLP exporters (patched in this commit).",
+    },
     versions = {
         "1.46.0": https(
             url = "https://proxy.golang.org/go.opentelemetry.io/otel/@v/v1.46.0.zip",
