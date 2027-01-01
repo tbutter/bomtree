@@ -13,12 +13,16 @@ autotools_package(
         strip_prefix = "bash-5.3",
     ),
     build_deps = ["//pkgs/g/gcc", "//pkgs/m/make"],
-    runtime_deps = ["//pkgs/g/glibc"],
+    runtime_deps = ["//pkgs/g/glibc", "//pkgs/n/ncurses"],
     outputs = ["out", "doc"],
     env = {
-        "bash_cv_termcap_lib": "gnutermcap",
+        "bash_cv_termcap_lib": "libncursesw",
         "CFLAGS": "-O2 -Wno-implicit-function-declaration",
     },
-    configure_flags = ["--prefix=/usr", "--without-bash-malloc", "--without-curses", "--disable-nls"],
-    test_cmd = "bash --version",
+    configure_flags = ["--prefix=/usr", "--without-bash-malloc", "--with-curses", "--disable-nls"],
+    test_cmd = "\n".join([
+        "bash --version",
+        'out="$(TERM=xterm-256color HISTFILE=/dev/null INPUTRC=/dev/null bash --noprofile --norc -ic \'bind -v\' 2>&1)"',
+        'case "$out" in *"set enable-bracketed-paste on"*) ;; *) printf "%s\\n" "$out" >&2; exit 1 ;; esac',
+    ]),
 )

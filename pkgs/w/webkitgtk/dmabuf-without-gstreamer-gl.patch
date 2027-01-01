@@ -1,0 +1,57 @@
+# Allow VideoFrameGStreamer DMABuf support with USE(GBM) when USE(GSTREAMER_GL) is OFF
+--- a/Source/WebCore/platform/graphics/gstreamer/VideoFrameGStreamer.h
++++ b/Source/WebCore/platform/graphics/gstreamer/VideoFrameGStreamer.h
+@@ -96,10 +96,10 @@
+         System,
+ #if USE(GSTREAMER_GL)
+         GL,
++#endif
+ #if USE(GBM)
+         DMABuf
+ #endif
+-#endif
+     };
+     MemoryType memoryType() const { return m_memoryType; }
+ 
+--- a/Source/WebCore/platform/graphics/gstreamer/VideoFrameGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/VideoFrameGStreamer.cpp
+@@ -48,8 +48,11 @@
+ #endif // GST_CHECK_VERSION(1, 24, 0)
+ #endif // USE(GBM)
+ 
+-#if USE(GSTREAMER_GL)
++#if USE(GBM)
+ #include <gst/allocators/gstdmabuf.h>
++#endif
++
++#if USE(GSTREAMER_GL)
+ #include <gst/gl/gl.h>
+ #endif
+ 
+@@ -613,9 +616,11 @@
+         break;
+ #if USE(GSTREAMER_GL)
+     case VideoFrameGStreamer::MemoryType::GL:
++#endif
+ #if USE(GBM)
+     case VideoFrameGStreamer::MemoryType::DMABuf:
+ #endif
++#if USE(GSTREAMER_GL) || USE(GBM)
+         inputSample = self.downloadSample();
+         break;
+ #endif
+@@ -809,13 +814,13 @@
+         return;
+     }
+ 
+-#if USE(GSTREAMER_GL)
+ #if USE(GBM)
+     if (gst_caps_features_contains(features, GST_CAPS_FEATURE_MEMORY_DMABUF)) {
+         m_memoryType = MemoryType::DMABuf;
+         return;
+     }
+ #endif // USE(GBM)
++#if USE(GSTREAMER_GL)
+     if (gst_caps_features_contains(features, GST_CAPS_FEATURE_MEMORY_GL_MEMORY)) {
+         m_memoryType = MemoryType::GL;
+         return;

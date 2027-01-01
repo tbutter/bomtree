@@ -678,6 +678,121 @@ class TestMergeRoundState(unittest.TestCase):
                 "sha256:t1\nsha256:t2\n",
             )
 
+    def test_merge_round_state_reads_per_shard_sign_push_files(self) -> None:
+        from postsubmit_cache import cmd_merge_round_state
+
+        parser = build_parser()
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            plan_dir = t / "plans"
+            res_dir = t / "results"
+            sign_dir = t / "sign"
+            for d in (plan_dir, res_dir, sign_dir):
+                d.mkdir()
+
+            (plan_dir / "plan-wave-x86_64.json").write_text(
+                json.dumps({
+                    "total_allowed": 3,
+                    "cached_count": 0,
+                    "ready_count": 3,
+                    "shard_count": 2,
+                    "blocked_count": 0,
+                    "ready": [
+                        {"new_input_hash": "sha256:x0"},
+                        {"new_input_hash": "sha256:x1"},
+                        {"new_input_hash": "sha256:xdup"},
+                    ],
+                    "blocked": [],
+                    "failed_excluded": [],
+                }),
+                encoding="utf-8",
+            )
+            (plan_dir / "plan-wave-aarch64.json").write_text(
+                json.dumps({
+                    "total_allowed": 1,
+                    "cached_count": 0,
+                    "ready_count": 1,
+                    "shard_count": 1,
+                    "blocked_count": 0,
+                    "ready": [
+                        {"new_input_hash": "sha256:a0"},
+                    ],
+                    "blocked": [],
+                    "failed_excluded": [],
+                }),
+                encoding="utf-8",
+            )
+
+            prev_state = t / "prev_state.json"
+            prev_state.write_text(
+                json.dumps({
+                    "failed_hashes": {
+                        "x86_64": ["sha256:x1", "sha256:stillbad"],
+                        "aarch64": ["sha256:a0"],
+                    },
+                    "failed_details": {
+                        "x86_64": {
+                            "sha256:x1": {"package": "foo", "version": "1.0", "stage": "build"},
+                            "sha256:stillbad": {"package": "bar", "version": "2.0", "stage": "build"},
+                        },
+                        "aarch64": {
+                            "sha256:a0": {"package": "baz", "version": "3.0", "stage": "build"},
+                        },
+                    },
+                    "history": [],
+                }),
+                encoding="utf-8",
+            )
+
+            (sign_dir / "sign-push-x86_64-00.json").write_text(
+                json.dumps([
+                    {"input_hash": "sha256:x0"},
+                    {"input_hash": "sha256:xdup"},
+                ]),
+                encoding="utf-8",
+            )
+            (sign_dir / "sign-push-x86_64-01.json").write_text(
+                json.dumps([
+                    {"input_hash": "sha256:x1"},
+                    {"input_hash": "sha256:xdup"},
+                ]),
+                encoding="utf-8",
+            )
+            (sign_dir / "sign-push-aarch64-00.json").write_text(
+                json.dumps([{"input_hash": "sha256:a0"}]),
+                encoding="utf-8",
+            )
+
+            state_out = t / "state.json"
+            gh_out = t / "gh_out.txt"
+            args = parser.parse_args([
+                "merge-round-state",
+                "--round", "2",
+                "--arches", "x86_64,aarch64",
+                "--plan-dir", str(plan_dir),
+                "--results-dir", str(res_dir),
+                "--sign-dir", str(sign_dir),
+                "--prev-state", str(prev_state),
+                "--out-state", str(state_out),
+                "--github-output", str(gh_out),
+            ])
+            self.assertEqual(cmd_merge_round_state(args), 0)
+
+            state = json.loads(state_out.read_text(encoding="utf-8"))
+            arches = state["history"][0]["arches"]
+            self.assertEqual(arches["x86_64"]["newly_pushed"], 3)
+            self.assertEqual(arches["x86_64"]["remaining_after"], 0)
+            self.assertEqual(arches["aarch64"]["newly_pushed"], 1)
+            self.assertEqual(arches["aarch64"]["remaining_after"], 0)
+            self.assertEqual(state["failed_hashes"]["x86_64"], ["sha256:stillbad"])
+            self.assertEqual(list(state["failed_details"]["x86_64"].keys()), ["sha256:stillbad"])
+            self.assertEqual(state["failed_hashes"]["aarch64"], [])
+            self.assertEqual(state["failed_details"]["aarch64"], {})
+            out_kv = dict(line.split("=", 1) for line in gh_out.read_text().splitlines() if "=" in line)
+            self.assertEqual(out_kv["newly_pushed"], "4")
+            self.assertEqual(out_kv["remaining_count"], "0")
+            self.assertEqual(out_kv["made_progress"], "true")
+
 
 class TestPlanWaveModes(unittest.TestCase):
     def _init_repo_with_commits(self, root: Path, timestamps: list[str]) -> list[str]:

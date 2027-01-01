@@ -1,0 +1,111 @@
+load("//lib/fetch.bt", "https_tarball")
+load("//lib/c.bt", "c_package")
+
+def _epiphany_build_cmd(ctx):
+    if ctx.target.os == "darwin":
+        return "\n".join([
+            "echo 'epiphany GTK4 build is currently Linux-only in bomtree' >&2",
+            "exit 1",
+        ])
+
+    rpath_filter = (
+        "python3 -c '" +
+        "import pickle; p=\"build/meson-private/install.dat\"; " +
+        "d=pickle.load(open(p,\"rb\")); " +
+        "[setattr(t,\"rpath_dirs_to_remove\",{r for r in t.rpath_dirs_to_remove if b\"/usr/lib/bomtree/\" not in r}) for t in d.targets]; " +
+        "pickle.dump(d,open(p,\"wb\"))'"
+    )
+
+    return "\n".join([
+        "set -eu",
+        'JOBS="$(nproc 2>/dev/null || echo 1)"',
+        "sed -i \"s/subdir('help')/# subdir('help')/; s/subdir('tests')/# subdir('tests')/\" meson.build",
+        'RPATH_LINK=""',
+        'for d in /usr/lib/bomtree/*; do [ -d "$d" ] && RPATH_LINK="${RPATH_LINK:+$RPATH_LINK }-Wl,-rpath-link,$d"; done',
+        'export LD_LIBRARY_PATH="$(echo /usr/lib/bomtree/* | tr " " ":")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
+        "export GI_GIR_PATH=/usr/share/gir-1.0",
+        "export GI_TYPELIB_PATH=/usr/lib/girepository-1.0",
+        'LDFLAGS="-Wl,-rpath,/usr/lib/epiphany $RPATH_LINK ${LDFLAGS:-}" meson setup build \\',
+        "  --prefix=/usr \\",
+        "  --libdir=lib \\",
+        "  --buildtype=release \\",
+        "  -Dwrap_mode=nodownload \\",
+        "  -Db_lto=false \\",
+        "  -Dunit_tests=disabled \\",
+        "  -Dgranite=disabled \\",
+        "  -Dman-pages=disabled \\",
+        "  -Ddeveloper_mode=false",
+        'meson compile -C build -j"$JOBS"',
+        rpath_filter,
+        'DESTDIR="$OUT/out" meson install -C build --no-rebuild',
+        'rm -rf "$OUT/out/etc" "$OUT/out/var" "$OUT/out/run" "$OUT/out/lib" "$OUT/out/lib64" "$OUT/out/sbin" "$OUT/out/usr/sbin"',
+        'find "$OUT/out" \\( -name "*.la" -o -name "*.a" \\) -delete',
+        'if [ -d "$OUT/out/usr/share/glib-2.0/schemas" ]; then glib-compile-schemas "$OUT/out/usr/share/glib-2.0/schemas"; fi',
+    ])
+
+def _epiphany_test_cmd(ctx):
+    if ctx.target.os == "darwin":
+        return "true"
+    return " && ".join([
+        "epiphany --version",
+        "test -f /usr/share/applications/org.gnome.Epiphany.desktop",
+        "test -f /usr/share/glib-2.0/schemas/gschemas.compiled",
+    ])
+
+c_package(
+    name = "epiphany",
+    version = "51.3",
+    default = True,
+    description = "GNOME Web (Epiphany) web browser based on WebKitGTK and GTK 4",
+    license = "GPL-3.0-or-later",
+    homepage = "https://apps.gnome.org/Epiphany/",
+    src = https_tarball(
+        url = "https://download.gnome.org/sources/epiphany/51/epiphany-51.3.tar.xz",
+        hash = "sha256:8b8f4603f051c0cbebba3f394e5410d2c9011f80c9cda156da40d8029e030964",
+        strip_prefix = "epiphany-51.3",
+    ),
+    build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
+        "//pkgs/g/gcc",
+        "//pkgs/m/meson",
+        "//pkgs/n/ninja",
+        "//pkgs/p/pkg-config",
+        "//pkgs/p/python:3.13",
+        "//pkgs/g/gettext",
+        "//pkgs/g/glib",
+        "//pkgs/b/blueprint-compiler",
+        "//pkgs/g/gobject-introspection",
+        "//pkgs/g/gtk:4.24.2",
+        "//pkgs/l/libadwaita",
+        "//pkgs/w/webkitgtk",
+        "//pkgs/l/libportal",
+        "//pkgs/g/gcr:4.4.1",
+        "//pkgs/g/gsettings-desktop-schemas",
+    ],
+    runtime_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
+        "//pkgs/g/glibc",
+        "//pkgs/g/glib",
+        "//pkgs/g/gtk:4.24.2",
+        "//pkgs/l/libadwaita",
+        "//pkgs/w/webkitgtk",
+        "//pkgs/l/libportal",
+        "//pkgs/g/gcr:4.4.1",
+        "//pkgs/l/libsecret",
+        "//pkgs/l/libsoup",
+        "//pkgs/l/libarchive",
+        "//pkgs/i/iso-codes",
+        "//pkgs/l/libpwquality",
+        "//pkgs/n/nettle",
+        "//pkgs/g/gmp",
+        "//pkgs/s/sqlite",
+        "//pkgs/j/json-glib",
+        "//pkgs/l/libxml2",
+        "//pkgs/g/gstreamer",
+        "//pkgs/c/cairo-graphics-library",
+        "//pkgs/p/pango",
+        "//pkgs/g/gdk-pixbuf",
+        "//pkgs/g/gsettings-desktop-schemas",
+    ],
+    outputs = ["out"],
+    build_cmd = _epiphany_build_cmd,
+    test_cmd = _epiphany_test_cmd,
+)

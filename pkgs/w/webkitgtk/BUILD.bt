@@ -1,0 +1,206 @@
+load("//lib/fetch.bt", "https_tarball")
+load("//lib/c.bt", "c_package")
+
+def _webkitgtk_build_cmd(ctx):
+    if ctx.target.os == "darwin":
+        return "\n".join([
+            "echo 'webkitgtk GTK4 build is currently Linux-only in bomtree' >&2",
+            "exit 1",
+        ])
+
+    install_prep = [
+        r"""python3 -c 'import pathlib, re
+pat = re.compile(r"(OLD_RPATH\s+\"([^\"]*)\"\s+NEW_RPATH\s+\[\[([^\]]*)\]\])")
+for p in pathlib.Path("build").rglob("cmake_install.cmake"):
+    s = p.read_text()
+    def repl(m):
+        old = m.group(2)
+        parts = [x for x in old.split(":") if x.startswith("/usr/lib/bomtree/")]
+        return "OLD_RPATH \"" + old + "\"\n           NEW_RPATH [[" + ":".join(parts) + "]]"
+    s2, n = pat.subn(repl, s)
+    if n:
+        p.write_text(s2)
+'""",
+    ]
+
+    flags = [
+        "cmake -S . -B build -G Ninja",
+        "-DPORT=GTK",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_INSTALL_PREFIX=/usr",
+        "-DCMAKE_INSTALL_LIBDIR=lib",
+        "-DCMAKE_INSTALL_LIBEXECDIR=libexec",
+        '-DCMAKE_LIBRARY_PATH="$BOMTREE_LIBDIRS"',
+        '-DCMAKE_C_FLAGS="-g0"',
+        '-DCMAKE_CXX_FLAGS="-g0"',
+        '-DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=mold $RPATH_LINK"',
+        '-DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=mold $RPATH_LINK"',
+        '-DCMAKE_MODULE_LINKER_FLAGS="-fuse-ld=mold $RPATH_LINK"',
+        "-DCMAKE_JOB_POOLS=link=1",
+        "-DCMAKE_JOB_POOL_LINK=link",
+        "-DUSE_GTK4=ON",
+        "-DENABLE_INTROSPECTION=ON",
+        "-DENABLE_DOCUMENTATION=OFF",
+        "-DENABLE_BUBBLEWRAP_SANDBOX=ON",
+        "-DBWRAP_EXECUTABLE=/usr/bin/bwrap",
+        "-DDBUS_PROXY_EXECUTABLE=/usr/bin/xdg-dbus-proxy",
+        "-DENABLE_MINIBROWSER=ON",
+        "-DENABLE_SPELLCHECK=ON",
+        "-DUSE_LIBHYPHEN=ON",
+        "-DUSE_WOFF2=ON",
+        "-DUSE_AVIF=ON",
+        "-DUSE_JPEGXL=ON",
+        "-DUSE_LCMS=ON",
+        "-DUSE_LIBSECRET=ON",
+        "-DUSE_LIBDRM=ON",
+        "-DUSE_GBM=ON",
+        "-DENABLE_WAYLAND_TARGET=ON",
+        "-DENABLE_X11_TARGET=ON",
+        "-DENABLE_VIDEO=ON",
+        "-DENABLE_WEB_AUDIO=ON",
+        "-DUSE_GSTREAMER_GL=OFF",
+        "-DUSE_GSTREAMER_MPEGTS=OFF",
+        "-DENABLE_WEB_RTC=OFF",
+        "-DENABLE_GAMEPAD=OFF",
+        "-DENABLE_SPEECH_SYNTHESIS=OFF",
+        "-DENABLE_JOURNALD_LOG=OFF",
+        "-DUSE_LIBBACKTRACE=OFF",
+        "-DUSE_SYSPROF_CAPTURE=OFF",
+        "-DUSE_SYSTEM_UNIFDEF=ON",
+        "-DENABLE_QUARTZ_TARGET=OFF",
+    ]
+
+    return "\n".join([
+        "set -eu",
+        'JOBS="$(nproc 2>/dev/null || echo 1)"',
+        'BOMTREE_LIBDIRS="$(echo /usr/lib/bomtree/* | tr " " ";")"',
+        'RPATH_LINK=""',
+        'for d in /usr/lib/bomtree/*; do [ -d "$d" ] && RPATH_LINK="${RPATH_LINK:+$RPATH_LINK }-Wl,-rpath-link,$d"; done',
+        'export LD_LIBRARY_PATH="$(echo /usr/lib/bomtree/* | tr " " ":")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
+        "export GI_GIR_PATH=/usr/share/gir-1.0",
+        "export GI_TYPELIB_PATH=/usr/lib/girepository-1.0",
+        " ".join(flags),
+        'if ! cmake --build build -j"$JOBS" > ../ninja.log 2>&1; then',
+        '  echo "=== NINJA FAILURE SUMMARY ==="',
+        "  if grep -n -E -B 1 -A 6 'FAILED:|error:|fatal error:|undefined reference|collect2: error' ../ninja.log > ../ninja-err.log && [ -s ../ninja-err.log ]; then",
+        "    tail -n 35 ../ninja-err.log",
+        "  else",
+        "    tail -n 35 ../ninja.log",
+        "  fi",
+        "  exit 1",
+        "fi",
+    ] + install_prep + [
+        'DESTDIR="$OUT/out" cmake --install build',
+        'rm -rf "$OUT/out/etc" "$OUT/out/var" "$OUT/out/run" "$OUT/out/lib" "$OUT/out/lib64" "$OUT/out/sbin" "$OUT/out/usr/sbin"',
+        'find "$OUT/out" -name "*.la" -delete',
+        'test -f "$OUT/out/usr/lib/pkgconfig/webkitgtk-6.0.pc"',
+        'test -f "$OUT/out/usr/lib/pkgconfig/webkitgtk-web-process-extension-6.0.pc"',
+        'test -f "$OUT/out/usr/lib/pkgconfig/javascriptcoregtk-6.0.pc"',
+    ])
+
+def _webkitgtk_test_cmd(ctx):
+    if ctx.target.os == "darwin":
+        return "true"
+    return " && ".join([
+        'JSC="$(command -v jsc || ls /usr/libexec/webkitgtk-6.0/jsc 2>/dev/null)"',
+        'test -x "$JSC"',
+        'test "$("$JSC" -e "print(6 * 7)")" = "42"',
+        'test -n "$(ls /usr/lib/bomtree/webkitgtk-*/libwebkitgtk-6.0.so* 2>/dev/null)"',
+        'test -n "$(ls /usr/lib/bomtree/webkitgtk-*/libjavascriptcoregtk-6.0.so* 2>/dev/null)"',
+        "test -f /usr/share/gir-1.0/WebKit-6.0.gir",
+        "test -f /usr/lib/girepository-1.0/WebKit-6.0.typelib",
+        "test -f /usr/share/gir-1.0/JavaScriptCore-6.0.gir",
+        "test -f /usr/lib/girepository-1.0/JavaScriptCore-6.0.typelib",
+        "test -f /usr/share/gir-1.0/WebKitWebProcessExtension-6.0.gir",
+        "test -f /usr/lib/girepository-1.0/WebKitWebProcessExtension-6.0.typelib",
+    ])
+
+c_package(
+    name = "webkitgtk",
+    version = "2.54.6",
+    default = True,
+    description = "GTK 4 port of the WebKit web rendering engine",
+    license = "LGPL-2.1-or-later AND BSD-2-Clause",
+    homepage = "https://webkitgtk.org/",
+    src = https_tarball(
+        url = "https://webkitgtk.org/releases/webkitgtk-2.54.6.tar.xz",
+        hash = "sha256:805aa90870a94c22832cf2630acb92af3e9ef7fc8992bc70134c443483d1ca1b",
+        strip_prefix = "webkitgtk-2.54.6",
+    ),
+    patches = [
+        "gstreamer-optional-components.patch",
+        "dmabuf-without-gstreamer-gl.patch",
+    ],
+    ignored_cves = {
+        "CVE-2026-78376": "Already fixed upstream in WebKitGTK 2.54.0 (WebKit PR #72142, commit 9fa946d9a72f9ebd5703e0a301849482f6c8463b; Debian fixed_version 2.54.0-1; Red Hat unaffected >= 2.54.0). Verified Source/JavaScriptCore/API/glib/JSCValue.cpp in 2.54.6 uses JSC::MarkedVector<JSValueRef> and std::span<const JSValueRef>. The CVE record lists lessThan=* without an upper bound.",
+        "CVE-2026-83596": "Already fixed upstream in WebKitGTK 2.54.0 (WebKit bug #322969; Debian fixed_version 2.54.0-1; Red Hat unaffected >= 2.54.0). Verified Source/WebCore/platform/graphics/opentype/OpenTypeVerticalData.cpp::findFeature in 2.54.6 validates isValidEnd(buffer, &features[count]) before looping. The CVE record lists lessThan=* without an upper bound.",
+        "CVE-2024-23246": "Apple-only vulnerability fixed in iOS/iPadOS 16.7.6 & 17.4, macOS 14.4, tvOS 17.4, visionOS 1.1, and watchOS 10.4 (https://support.apple.com/en-us/120880). Debian Security Tracker marks it NOT-FOR-US: Apple, and it is not listed in WebKitGTK Security Advisories WSA-2024-0001 through WSA-2024-0004.",
+        "CVE-2024-23263": "Already fixed upstream in WebKitGTK 2.44.0 per WSA-2024-0002 (https://webkitgtk.org/security/WSA-2024-0002.html; Debian fixed_version 2.44.0-1).",
+    },
+    build_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
+        "//pkgs/g/gcc",
+        "//pkgs/m/mold",
+        "//pkgs/c/cmake",
+        "//pkgs/n/ninja",
+        "//pkgs/p/pkg-config",
+        "//pkgs/p/python:3.13",
+        "//pkgs/p/perl",
+        "//pkgs/r/ruby",
+        "//pkgs/g/gperf",
+        "//pkgs/u/unifdef",
+        "//pkgs/b/bison",
+        "//pkgs/f/flex",
+        "//pkgs/g/gettext",
+        "//pkgs/g/gobject-introspection",
+        "//pkgs/w/wayland-protocols",
+        "//pkgs/g/glib",
+        "//pkgs/b/bubblewrap",
+        "//pkgs/x/xdg-dbus-proxy",
+    ],
+    runtime_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
+        "//pkgs/g/glibc",
+        "//pkgs/g/gcc",
+        "//pkgs/g/glib",
+        "//pkgs/g/gtk:4.24.2",
+        "//pkgs/c/cairo-graphics-library",
+        "//pkgs/p/pango",
+        "//pkgs/g/gdk-pixbuf",
+        "//pkgs/g/graphene",
+        "//pkgs/a/at-spi2-core",
+        "//pkgs/l/libsoup",
+        "//pkgs/l/libsecret",
+        "//pkgs/l/libgcrypt",
+        "//pkgs/l/libtasn1",
+        "//pkgs/s/sqlite",
+        "//pkgs/l/libxml2",
+        "//pkgs/l/libxslt",
+        "//pkgs/z/zlib",
+        "//pkgs/e/expat",
+        "//pkgs/i/icu",
+        "//pkgs/h/harfbuzz",
+        "//pkgs/f/fontconfig",
+        "//pkgs/f/freetype",
+        "//pkgs/w/woff2",
+        "//pkgs/e/enchant",
+        "//pkgs/h/hyphen",
+        "//pkgs/l/libjpeg-turbo",
+        "//pkgs/l/libpng",
+        "//pkgs/l/libwebp",
+        "//pkgs/l/libavif",
+        "//pkgs/l/libjxl",
+        "//pkgs/l/lcms",
+        "//pkgs/m/mesa",
+        "//pkgs/l/libdrm",
+        "//pkgs/l/libepoxy",
+        "//pkgs/w/wayland",
+        "//pkgs/l/libx11",
+        "//pkgs/g/gstreamer",
+        "//pkgs/g/gstreamer-base",
+        "//pkgs/l/libseccomp",
+        "//pkgs/b/bubblewrap",
+        "//pkgs/x/xdg-dbus-proxy",
+    ],
+    outputs = ["out", "dev"],
+    build_cmd = _webkitgtk_build_cmd,
+    test_cmd = _webkitgtk_test_cmd,
+)

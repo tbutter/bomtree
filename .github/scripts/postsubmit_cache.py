@@ -2694,8 +2694,12 @@ def cmd_merge_round_state(args: argparse.Namespace) -> int:
 
         pushed_hashes: set[str] = set()
         if sign_dir and sign_dir.is_dir():
-            sp_path = sign_dir / f"sign-push-{arch}.json"
-            if sp_path.is_file():
+            sign_paths: list[Path] = []
+            legacy_path = sign_dir / f"sign-push-{arch}.json"
+            if legacy_path.is_file():
+                sign_paths.append(legacy_path)
+            sign_paths.extend(sorted(sign_dir.glob(f"sign-push-{arch}-*.json")))
+            for sp_path in sign_paths:
                 items = json.loads(sp_path.read_text(encoding="utf-8")) or []
                 for it in items:
                     ih = normalize_input_hash(it.get("input_hash", ""))

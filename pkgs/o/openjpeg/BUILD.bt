@@ -21,6 +21,14 @@ c_package(
     runtime_deps = lambda ctx: [] if ctx.target.os == "darwin" else [
         "//pkgs/g/glibc",
     ],
+    ignored_cves = {
+        "CVE-2026-147812": "Not affected: OpenJPIP vulnerability; bomtree builds openjpeg with -DBUILD_JPIP=OFF.",
+        "CVE-2026-157917": "Not affected: OpenJPIP vulnerability; bomtree builds openjpeg with -DBUILD_JPIP=OFF.",
+        "CVE-2026-157918": "Not affected: OpenJPIP vulnerability; bomtree builds openjpeg with -DBUILD_JPIP=OFF.",
+    },
+    patches = [
+        patch("cve-2026-6192.patch", fixes = ["CVE-2026-6192"]),
+    ],
     outputs = ["out", "dev"],
     build_cmd = "\n".join([
         'JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)"',

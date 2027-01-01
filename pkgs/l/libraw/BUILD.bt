@@ -25,6 +25,14 @@ autotools_package(
         "//pkgs/g/gcc",
         "//pkgs/z/zlib",
     ],
+    patches = [
+        patch("cve-2026-150694-1.patch", fixes = ["CVE-2026-150694"]),
+        patch("cve-2026-150694-2.patch", fixes = ["CVE-2026-150694"]),
+        patch("cve-2026-150718.patch", fixes = ["CVE-2026-150718"]),
+        patch("cve-2026-135167.patch", fixes = ["CVE-2026-135167"]),
+        patch("cve-2026-135177.patch", fixes = ["CVE-2026-135177"]),
+        patch("cve-2026-135176.patch", fixes = ["CVE-2026-135176"]),
+    ],
     outputs = ["out", "dev"],
     configure_flags = [
         "--prefix=/usr",
