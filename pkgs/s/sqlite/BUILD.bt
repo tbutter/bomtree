@@ -55,6 +55,8 @@ c_package(
         patch("cve-2026-161339.patch", fixes = ["CVE-2026-161339"]),
         patch("cve-2026-162306.patch", fixes = ["CVE-2026-162306"]),
         patch("cve-2026-162312.patch", fixes = ["CVE-2026-162312"]),
+        patch("cve-2026-162442.patch", fixes = ["CVE-2026-162442"]),
+        patch("cve-2026-162672.patch", fixes = ["CVE-2026-162672"]),
     ],
     outputs = ["out", "dev", "doc"],
     env = {

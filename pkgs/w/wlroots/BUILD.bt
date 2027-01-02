@@ -42,6 +42,9 @@ def _wlroots_build_cmd(ctx):
 c_package(
     name = "wlroots",
     version = "0.18.3",
+    patches = [
+        patch("cve-2026-121604.patch", fixes = ["CVE-2026-121604"]),
+    ],
     default = True,
     description = "Modular Wayland compositor library",
     license = "MIT",

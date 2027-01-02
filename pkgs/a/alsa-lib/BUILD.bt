@@ -4,6 +4,13 @@ load("//lib/c.bt", "autotools_package")
 autotools_package(
     name = "alsa-lib",
     version = "1.2.16.1",
+    patches = [
+        patch("cve-2026-90781.patch", fixes = ["CVE-2026-90781"]),
+        patch("cve-2026-96674.patch", fixes = ["CVE-2026-96674"]),
+        patch("cve-2026-96675-1.patch", fixes = ["CVE-2026-96675"]),
+        patch("cve-2026-96675-2.patch", fixes = ["CVE-2026-96675"]),
+        patch("cve-2026-96675-3.patch", fixes = ["CVE-2026-96675"]),
+    ],
     default = True,
     license = "LGPL-2.1-or-later",
     homepage = "https://www.alsa-project.org/",
